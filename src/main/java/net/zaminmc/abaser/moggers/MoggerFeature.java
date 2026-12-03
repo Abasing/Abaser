@@ -4,7 +4,6 @@ import net.zaminmc.abaser.core.debug.AspDebugger;
 import net.zaminmc.abaser.core.feature.LifecycleAware;
 import net.zaminmc.abaser.targets.KillDeathMessages;
 import net.zaminmc.abaser.util.ChatUtil;
-import net.zaminmc.abaser.util.TextCleaner;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 
@@ -39,8 +38,7 @@ public final class MoggerFeature implements LifecycleAware {
 
     /** Routes one chat line (unformatted). */
     public void onChat(String rawLine) {
-        String line = TextCleaner.normalize(rawLine);
-        String victim = KillDeathMessages.parseVictim(line);
+        String victim = KillDeathMessages.parseVictim(rawLine);
         if (victim == null) {
             return;
         }

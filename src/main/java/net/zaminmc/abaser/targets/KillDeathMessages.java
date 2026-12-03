@@ -1,6 +1,7 @@
 package net.zaminmc.abaser.targets;
 
-import java.util.Locale;
+import net.zaminmc.abaser.util.TextCleaner;
+
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -16,13 +17,12 @@ import java.util.regex.Pattern;
  */
 public final class KillDeathMessages {
 
-    /** The server prefix, normalized (lowercase, whitespace collapsed). */
-    public static final String PREFIX = "skypvp » you ";
-
     private static final Pattern KILLED_BY =
-            Pattern.compile("^skypvp » you were killed by ([a-z0-9_]{1,16})\\.?$");
+            Pattern.compile("^skypvp » you were killed by ([a-zA-Z0-9_]{1,16})\\.?$",
+                    Pattern.CASE_INSENSITIVE);
     private static final Pattern YOU_KILLED =
-            Pattern.compile("^skypvp » you have killed ([a-z0-9_]{1,16})\\.?$");
+            Pattern.compile("^skypvp » you have killed ([a-zA-Z0-9_]{1,16})\\.?$",
+                    Pattern.CASE_INSENSITIVE);
 
     private KillDeathMessages() {
     }
@@ -32,20 +32,22 @@ public final class KillDeathMessages {
      * the line is not a death-by-player message (environmental deaths must
      * never be attributed).
      */
-    public static String parseKiller(String normalizedLine) {
-        return name(KILLED_BY, normalizedLine);
+    public static String parseKiller(String rawLine) {
+        return name(KILLED_BY, rawLine);
     }
 
     /**
      * Extracts the victim from "You have killed <name>." — or null.
      */
-    public static String parseVictim(String normalizedLine) {
-        return name(YOU_KILLED, normalizedLine);
+    public static String parseVictim(String rawLine) {
+        return name(YOU_KILLED, rawLine);
     }
 
+    /** Works on the unformatted line (codes stripped, original case kept). */
     private static String name(Pattern pattern, String line) {
-        if (line == null || line.isEmpty()) return null;
-        Matcher m = pattern.matcher(line.trim().toLowerCase(Locale.ROOT));
+        String text = TextCleaner.stripFormatting(line).trim();
+        if (text.isEmpty()) return null;
+        Matcher m = pattern.matcher(text);
         if (!m.matches()) return null;
         return m.group(1);
     }

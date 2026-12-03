@@ -6,7 +6,6 @@ import net.zaminmc.abaser.core.feature.LifecycleAware;
 import net.zaminmc.abaser.core.config.ConfigCache;
 import net.zaminmc.abaser.regions.ClientContext;
 import net.zaminmc.abaser.util.ChatUtil;
-import net.zaminmc.abaser.util.TextCleaner;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.entity.Entity;
@@ -63,20 +62,16 @@ public final class TargetFeature implements LifecycleAware {
 
     /** Routes one chat line (unformatted). */
     public void onChat(String rawLine) {
-        String line = TextCleaner.normalize(rawLine);
-        if (line.isEmpty()) {
-            return;
-        }
-        String killer = KillDeathMessages.parseKiller(line);
+        String killer = KillDeathMessages.parseKiller(rawLine);
         if (killer == null) {
             return;
         }
         // repeated lines belong to one death event
-        if (line.equals(lastDeathLine) && tickCounter - lastDeathLineTick <= DUPLICATE_WINDOW_TICKS) {
+        if (killer.equalsIgnoreCase(lastDeathLine) && tickCounter - lastDeathLineTick <= DUPLICATE_WINDOW_TICKS) {
             AspDebugger.log("TARGETS: duplicate death message ignored (" + killer + ")");
             return;
         }
-        lastDeathLine = line;
+        lastDeathLine = killer;
         lastDeathLineTick = tickCounter;
 
         // a killer message only counts when a death actually happened

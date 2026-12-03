@@ -87,9 +87,10 @@ public final class TargetManager {
 
     // ------------------------------------------------------------------ bounty bookkeeping
 
-    /** The one bounty command: exactly "/bounty <name> 1", amount immutable. */
+    /** The one bounty command: exactly "/bounty <name> 1", amount immutable,
+     *  name as entered (the server matches names case-insensitively). */
     public static String bountyCommand(String name) {
-        return "/bounty " + normalize(name) + " " + BOUNTY_AMOUNT;
+        return "/bounty " + (name == null ? "" : name.trim()) + " " + BOUNTY_AMOUNT;
     }
 
     /** True when a bounty for this name was already submitted on this server. */
