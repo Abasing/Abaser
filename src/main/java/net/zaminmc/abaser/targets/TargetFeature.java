@@ -1,6 +1,7 @@
 package net.zaminmc.abaser.targets;
 
 import net.zaminmc.abaser.core.debug.AspDebugger;
+import net.zaminmc.abaser.core.config.ConfigCache;
 import net.zaminmc.abaser.core.feature.LifecycleAware;
 import net.zaminmc.abaser.core.config.ConfigCache;
 import net.zaminmc.abaser.regions.ClientContext;
@@ -86,7 +87,7 @@ public final class TargetFeature implements LifecycleAware {
         deathSeen = false;
 
         String done = streak.onDeath(killer);
-        if (done != null) {
+        if (done != null && ConfigCache.autoTargetEnabled) {
             addTarget(done, "auto: 3 deaths in a row by " + done);
         }
     }

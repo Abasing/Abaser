@@ -27,7 +27,8 @@ public final class RegionRenderer {
     /** World-space pass (RenderWorldLastEvent): wireframes + waypoint beams. */
     public void renderWorld(float partialTicks) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.thePlayer == null || mc.theWorld == null) {
+        if (mc.thePlayer == null || mc.theWorld == null
+                || !net.zaminmc.abaser.core.config.ConfigCache.regionRender) {
             return;
         }
         AbaserRegions regions = AbaserRegions.get();
@@ -73,7 +74,8 @@ public final class RegionRenderer {
 
     /** Screen-space pass (overlay layer): one readable label per waypoint. */
     public void renderOverlay(Minecraft mc, ScaledResolution res, float partialTicks) {
-        if (mc.thePlayer == null || mc.theWorld == null) {
+        if (mc.thePlayer == null || mc.theWorld == null
+                || !net.zaminmc.abaser.core.config.ConfigCache.regionRender) {
             return;
         }
         AbaserRegions regions = AbaserRegions.get();

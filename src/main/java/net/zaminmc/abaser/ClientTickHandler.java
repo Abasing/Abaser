@@ -124,7 +124,7 @@ public class ClientTickHandler {
         // no longer null the screen underneath it
         if (panelOpenRequested) {
             panelOpenRequested = false;
-            mc.displayGuiScreen(new AbaserConfigGui());
+            mc.displayGuiScreen(net.zaminmc.abaser.ui.AbaserConfigScreen.create());
         }
 
         // ---- 0b. outdated-exe watchdog ----------------------------------------

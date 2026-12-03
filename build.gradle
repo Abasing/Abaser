@@ -89,6 +89,7 @@ dependencies {
     // bundles the SRG artifact (relocated) so production's SRG runtime matches.
     compileOnly files("libs/moulconfig-legacy-named.jar")
     runtimeOnly files("libs/moulconfig-legacy-named.jar")
+    runtimeOnly 'org.jetbrains.kotlin:kotlin-stdlib:1.9.10'   // moulconfig is Kotlin
     shade('org.notenoughupdates.moulconfig:legacy:4.8.0') { transitive = false }
     // moulconfig is Kotlin: its stdlib ships alongside (relocated with it).
     shade('org.jetbrains.kotlin:kotlin-stdlib:1.9.10') { transitive = false }

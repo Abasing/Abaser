@@ -16,11 +16,11 @@ import java.util.Map;
  * in-game panel (AbaserConfigGui) reads from here and writes THROUGH the
  * exe — it never edits these values as if it owned them.
  */
-final class LinkState {
+public final class LinkState {
 
     /** Last canonical config the exe echoed (abaser.ini key names -> strings). */
-    static volatile Map<String, String> config = null;
-    static volatile boolean haveConfig = false;
+    public static volatile Map<String, String> config = null;
+    public static volatile boolean haveConfig = false;
 
     // live status (every 2 s, from BuildStatusJson on the exe side)
     static volatile boolean leftOn    = false;

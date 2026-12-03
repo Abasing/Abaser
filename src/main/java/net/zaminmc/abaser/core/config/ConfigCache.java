@@ -59,6 +59,12 @@ public final class ConfigCache {
 
     // projectile trajectory
     public static boolean projEnabled = false;
+
+    // regions
+    public static boolean regionRender = true;
+
+    // targets
+    public static boolean autoTargetEnabled = true;
     public static boolean projLiveTracking = true;
     public static boolean projPrefire = true;
     public static boolean projShowInfo = true;

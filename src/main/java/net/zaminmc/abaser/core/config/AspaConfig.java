@@ -125,6 +125,14 @@ public final class AspaConfig {
         ConfigCache.projShowInfo = config.getBoolean("info", "projectile", true,
                 "Flight time + distance label at the predicted impact.");
 
+        // -------- regions
+        ConfigCache.regionRender = config.getBoolean("render", "regions", true,
+                "Region wireframes + waypoint beams for the current server.");
+
+        // -------- targets
+        ConfigCache.autoTargetEnabled = config.getBoolean("autoBounty", "targets", true,
+                "Three consecutive deaths by the same killer add them as a target and queue the bounty.");
+
         // -------- player ESP
         ConfigCache.espEnabled = config.getBoolean("enabled", "esp", false,
                 "Player ESP: 3D boxes, 2D outline, tracers and screen-space info for tracked players.");
