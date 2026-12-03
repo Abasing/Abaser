@@ -1,5 +1,6 @@
 package net.zaminmc.abaser.core.dispatch;
 
+import net.zaminmc.abaser.Abaser;
 import net.zaminmc.abaser.core.debug.AspDebugger;
 import net.zaminmc.abaser.features.combat.CombatFeature;
 import net.zaminmc.abaser.features.guider.EventGuider;
@@ -26,6 +27,10 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
  * transitions are deterministic on both 1.8.8 and 1.8.9).
  */
 public final class ForgeEventHub {
+
+    /** Logs only the first failed render pass per session. */
+    private static final java.util.concurrent.atomic.AtomicBoolean renderFailureLogged =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
 
     private CombatFeature combatFeature;
     private LifecycleManager lifecycle;
@@ -116,15 +121,45 @@ public final class ForgeEventHub {
 
     @SubscribeEvent
     public void onRenderWorldLast(RenderWorldLastEvent event) {
-        if (guider != null) {
-            guider.onRenderWorldLast(event.partialTicks); // §4.10: waypoint beam
-        }
-        net.zaminmc.abaser.esp.EspProjection.capture(); // one projection snapshot per frame
-        if (regions != null) {
-            regions.renderer().renderWorld(event.partialTicks);
-        }
-        if (worldRenderer != null) {
-            worldRenderer.renderWorld(event.partialTicks);
+        // an exception in a render hook would kill the client — isolate each
+        // pass, log the first failure and keep the rest of the frame alive
+        safe("waypoint beam", new Runnable() {
+            @Override public void run() {
+                if (guider != null) {
+                    guider.onRenderWorldLast(event.partialTicks); // §4.10: waypoint beam
+                }
+            }
+        });
+        safe("projection snapshot", new Runnable() {
+            @Override public void run() {
+                net.zaminmc.abaser.esp.EspProjection.capture(); // one projection snapshot per frame
+            }
+        });
+        safe("region render", new Runnable() {
+            @Override public void run() {
+                if (regions != null) {
+                    regions.renderer().renderWorld(event.partialTicks);
+                }
+            }
+        });
+        safe("world render", new Runnable() {
+            @Override public void run() {
+                if (worldRenderer != null) {
+                    worldRenderer.renderWorld(event.partialTicks);
+                }
+            }
+        });
+    }
+
+    /** Runs one render pass; a throwaway frame, not a crash, on failure. */
+    private static void safe(String pass, Runnable pass_) {
+        try {
+            pass_.run();
+        } catch (Throwable t) {
+            if (renderFailureLogged.compareAndSet(false, true) && Abaser.logger != null) {
+                Abaser.logger.error("Abaser " + pass + " failed — this pass is skipped, "
+                        + "the game keeps running (further failures stay silent)", t);
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.AxisAlignedBB;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.util.glu.GLU;
 
@@ -24,10 +25,12 @@ import java.nio.IntBuffer;
  */
 public final class EspProjection {
 
-    private static final FloatBuffer MODELVIEW = FloatBuffer.allocate(16);
-    private static final FloatBuffer PROJECTION = FloatBuffer.allocate(16);
-    private static final IntBuffer VIEWPORT = IntBuffer.allocate(16);
-    private static final FloatBuffer OUT = FloatBuffer.allocate(3);
+    // LWJGL 2 rejects heap buffers in GL reads ("FloatBuffer is not direct")
+    // — everything here must be a direct, native-ordered buffer.
+    private static final FloatBuffer MODELVIEW = BufferUtils.createFloatBuffer(16);
+    private static final FloatBuffer PROJECTION = BufferUtils.createFloatBuffer(16);
+    private static final IntBuffer VIEWPORT = BufferUtils.createIntBuffer(16);
+    private static final FloatBuffer OUT = BufferUtils.createFloatBuffer(3);
 
     private static boolean captured;
 
