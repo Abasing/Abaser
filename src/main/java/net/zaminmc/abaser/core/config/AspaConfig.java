@@ -115,6 +115,16 @@ public final class AspaConfig {
         ConfigCache.guiderArrivedBlocks = config.getInt("arrivedBlocks", "guider", 4, 1, 64,
                 "Distance (blocks) at or below which the label shows '(arrived)' instead of the arrow.");
 
+        // -------- projectile trajectory
+        ConfigCache.projEnabled = config.getBoolean("enabled", "projectile", false,
+                "Projectile trajectory prediction: live projectiles in flight and the local bow draw.");
+        ConfigCache.projLiveTracking = config.getBoolean("liveTracking", "projectile", true,
+                "Track projectiles that are already flying (yours and other players', while the client sees them).");
+        ConfigCache.projPrefire = config.getBoolean("prefire", "projectile", true,
+                "Predict the arrow you are charging (draw strength -> launch velocity).");
+        ConfigCache.projShowInfo = config.getBoolean("info", "projectile", true,
+                "Flight time + distance label at the predicted impact.");
+
         // -------- player ESP
         ConfigCache.espEnabled = config.getBoolean("enabled", "esp", false,
                 "Player ESP: 3D boxes, 2D outline, tracers and screen-space info for tracked players.");

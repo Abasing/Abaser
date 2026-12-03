@@ -46,6 +46,7 @@ public class CommandAbaser extends CommandBase {
         register(new SpawnSub());
         register(new PeaceSub());
         register(new EspSub());
+        register(new ProjectileSub());
         register(new DebugSub());
         register(new ReloadSub());
         register(new ConfigSub());
@@ -185,6 +186,30 @@ public class CommandAbaser extends CommandBase {
         private static void set(boolean on) {
             ConfigCache.espEnabled = on;
             AspaConfig.setOverride(Abaser.configDir, "esp.enabled", String.valueOf(on));
+        }
+        @Override public List<String> tabComplete(ICommandSender s, String[] a) {
+            return a.length == 1 ? filterPrefix(Arrays.asList("on", "off"), a[0])
+                    : Collections.<String>emptyList();
+        }
+    }
+
+    /** /abaser projectile on|off — trajectory prediction. */
+    private static final class ProjectileSub extends SubCommand {
+        @Override public String name() { return "projectile"; }
+        @Override public String[] aliases() { return new String[]{"trajectory"}; }
+        @Override public String usage() { return "projectile [on|off] — toggle/force trajectory prediction"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            if (args.length >= 1) {
+                set(onOff(args[0]));
+            } else {
+                set(!ConfigCache.projEnabled);
+            }
+            msg(sender, "Trajectory prediction " + (ConfigCache.projEnabled
+                    ? EnumChatFormatting.GREEN + "ON" : EnumChatFormatting.RED + "off"));
+        }
+        private static void set(boolean on) {
+            ConfigCache.projEnabled = on;
+            AspaConfig.setOverride(Abaser.configDir, "projectile.enabled", String.valueOf(on));
         }
         @Override public List<String> tabComplete(ICommandSender s, String[] a) {
             return a.length == 1 ? filterPrefix(Arrays.asList("on", "off"), a[0])

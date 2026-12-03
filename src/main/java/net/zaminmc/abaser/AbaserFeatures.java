@@ -23,6 +23,8 @@ import net.zaminmc.abaser.features.combat.CombatFeature;
 import net.zaminmc.abaser.features.combat.CombatTracker;
 import net.zaminmc.abaser.features.guider.EventGuider;
 import net.zaminmc.abaser.esp.EspRenderer;
+import net.zaminmc.abaser.projectile.ProjectilePredictor;
+import net.zaminmc.abaser.projectile.TrajectoryRenderer;
 import net.zaminmc.abaser.features.guider.GuiderCommands;
 import net.zaminmc.abaser.features.hudpack.NotificationsModule;
 import net.zaminmc.abaser.moggers.MoggerCommands;
@@ -109,6 +111,8 @@ public final class AbaserFeatures {
     private final TargetFeature targetFeature;
     private final NotificationsModule notifications;
     private final EspRenderer espRenderer = new EspRenderer();
+    private final ProjectilePredictor projectilePredictor = new ProjectilePredictor();
+    private final TrajectoryRenderer trajectoryRenderer = new TrajectoryRenderer(projectilePredictor);
 
     public AbaserFeatures(Minecraft mc) {
         instance = this;
@@ -207,6 +211,7 @@ public final class AbaserFeatures {
         lifecycle.registerLifecycleAware(targetFeature);
         input.registerAction("quickTarget", "key.abaser.quicktarget", Keyboard.KEY_NONE, Abaser.NAME);
         input.registerAction("esp", "key.abaser.esp", Keyboard.KEY_NONE, Abaser.NAME);
+        input.registerAction("projectile", "key.abaser.projectile", Keyboard.KEY_NONE, Abaser.NAME);
 
         hudModules = new ArrayList<HudModule>();
         hudModules.add(new KeystrokesModule());
@@ -232,6 +237,14 @@ public final class AbaserFeatures {
             @Override
             public void renderOverlay(Minecraft mc, ScaledResolution res, float partialTicks) {
                 espRenderer.renderOverlay(mc, res, partialTicks);
+            }
+        });
+        overlay.addLayer(new OverlayRenderer.Layer() {
+            @Override
+            public void renderOverlay(Minecraft mc, ScaledResolution res, float partialTicks) {
+                if (ConfigCache.projEnabled) {
+                    trajectoryRenderer.renderOverlay(mc, res, partialTicks);
+                }
             }
         });
         MinecraftForge.EVENT_BUS.register(overlay);
@@ -267,6 +280,15 @@ public final class AbaserFeatures {
                         + (ConfigCache.espEnabled ? "\u00a7aON" : "\u00a7coff"));
             }
         });
+        tickHub.register(() -> {                         // 12.8 projectile toggle key
+            if (input.consumePress("projectile")) {
+                ConfigCache.projEnabled = !ConfigCache.projEnabled;
+                AspaConfig.setOverride(Abaser.configDir, "projectile.enabled",
+                        String.valueOf(ConfigCache.projEnabled));
+                ChatUtil.localMessage("\u00a7d[Abaser]\u00a77 Trajectory prediction "
+                        + (ConfigCache.projEnabled ? "\u00a7aON" : "\u00a7coff"));
+            }
+        });
         tickHub.register(updateChecker::onTick);         // 13. update notice delivery
         tickHub.register(() -> {                         // 14. panel + HUD editor keys
             if (input.consumePress("panel") && mc.currentScreen == null && mc.thePlayer != null) {
@@ -293,6 +315,10 @@ public final class AbaserFeatures {
             @Override public void renderWorld(float partialTicks) {
                 espRenderer.buildFrame(mc, partialTicks, ConfigCache.espDistance);
                 espRenderer.renderWorld(mc, partialTicks, ConfigCache.espDistance);
+                if (ConfigCache.projEnabled) {
+                    projectilePredictor.build(mc, partialTicks);
+                    trajectoryRenderer.renderWorld(partialTicks);
+                }
             }
         });
 

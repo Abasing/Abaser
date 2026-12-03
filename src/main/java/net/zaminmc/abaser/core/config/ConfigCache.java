@@ -57,6 +57,12 @@ public final class ConfigCache {
     // HUD pack (§4.7)
     public static boolean hudEnabled = false;
 
+    // projectile trajectory
+    public static boolean projEnabled = false;
+    public static boolean projLiveTracking = true;
+    public static boolean projPrefire = true;
+    public static boolean projShowInfo = true;
+
     // player ESP
     public static boolean espEnabled = false;
     public static int espDistance = 64;
