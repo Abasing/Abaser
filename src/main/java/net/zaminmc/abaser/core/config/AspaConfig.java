@@ -128,6 +128,12 @@ public final class AspaConfig {
         // -------- regions
         ConfigCache.regionRender = config.getBoolean("render", "regions", true,
                 "Region wireframes + waypoint beams for the current server.");
+        ConfigCache.regionColor = Integer.decode(config.getString("color", "regions", "0x66FFC744",
+                "Wireframe color for normal regions (ARGB hex)."));
+        ConfigCache.regionSpawnColor = Integer.decode(config.getString("spawnColor", "regions", "0x66FFAA00",
+                "Wireframe color for the spawn exclusion region."));
+        ConfigCache.regionDeathColor = Integer.decode(config.getString("deathColor", "regions", "0x88FF3B30",
+                "Beam color for the Last Death waypoint (red by default)."));
 
         // -------- targets
         ConfigCache.autoTargetEnabled = config.getBoolean("autoBounty", "targets", true,
@@ -142,6 +148,16 @@ public final class AspaConfig {
         ConfigCache.espBox2d = config.getBoolean("box2d", "esp", false, "Projected 2D rectangle outline.");
         ConfigCache.espTracers = config.getBoolean("tracers", "esp", false, "Lines from your eye position to players.");
         ConfigCache.espThroughWalls = config.getBoolean("throughWalls", "esp", true, "Draw without depth testing.");
+        ConfigCache.espLineWidth = (float) config.get("esp", "lineWidth", 1.5,
+                "Line width for boxes/tracers.", 0.5, 8.0).getDouble(1.5);
+        ConfigCache.espColorMode = config.getString("colorMode", "esp", "auto",
+                "auto = color follows the player's health, custom = the fixed esp.color.");
+        ConfigCache.espColor = Integer.decode(config.getString("color", "esp", "0x90FF5555",
+                "Fixed ESP color (custom color mode), ARGB hex like 0x90FF5555."));
+        ConfigCache.espTracerOrigin = config.getString("tracerOrigin", "esp", "eye",
+                "eye = from your eye position, bottom = from the bottom-center of the screen.");
+        ConfigCache.espShowHealthBar = config.getBoolean("infoHealthBar", "esp", true, "Bar under the info line, scaled by health.");
+        ConfigCache.espShowArmorIcons = config.getBoolean("infoArmorIcons", "esp", false, "Render the four armor slots as item icons.");
         ConfigCache.espShowInfo = config.getBoolean("info", "esp", true, "Name/health/distance line above players.");
         ConfigCache.espShowHealth = config.getBoolean("infoHealth", "esp", true, "Include health (server-synced value only).");
         ConfigCache.espShowDistance = config.getBoolean("infoDistance", "esp", true, "Include distance.");

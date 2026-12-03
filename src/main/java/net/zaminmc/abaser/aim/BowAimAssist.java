@@ -73,6 +73,10 @@ public final class BowAimAssist {
             target = null;
             return;
         }
+        if (cfg.bowRequireAttack && !mc.gameSettings.keyBindAttack.isKeyDown()) {
+            target = null;
+            return;
+        }
         if (!mc.thePlayer.isUsingItem()) {
             // even with prediction on, steering without a drawn bow is noise
             target = null;
@@ -90,7 +94,7 @@ public final class BowAimAssist {
 
     private void updateTarget() {
         AimAssistConfig cfg = AimAssist.cfg;
-        if (target != null && !keepValid(target)) target = null;
+        if (target != null && (!cfg.bowSticky || !keepValid(target))) target = null;
         if (target == null) target = acquireTarget();
         if (target != null && cfg.bowStrength > 0.0F) {
             AspDebugger.log("BOW AIM: target=" + target.getName()
@@ -240,9 +244,11 @@ public final class BowAimAssist {
             h.z = target.posZ;
         }
         double speed = TrajectorySimulator.bowVelocity(charge);
-        double[] aim = interceptAfter(h, target,
-                (int) Math.max(1.0, mc.thePlayer.getDistanceToEntity(target) / Math.max(0.1, speed)),
-                cfg.bowPrediction);
+        int leadTicks = (int) Math.max(1.0, mc.thePlayer.getDistanceToEntity(target) / Math.max(0.1, speed));
+        // the prediction horizon caps the lead so jittered velocity estimates
+        // cannot throw the aim arbitrarily far ahead of the target
+        leadTicks = Math.max(1, Math.min(cfg.bowPredictionHorizonTicks, leadTicks));
+        double[] aim = interceptAfter(h, target, leadTicks, cfg.bowPrediction);
         double eyeX = mc.thePlayer.posX;
         double eyeY = mc.thePlayer.posY + mc.thePlayer.getEyeHeight();
         double eyeZ = mc.thePlayer.posZ;

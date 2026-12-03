@@ -34,6 +34,12 @@ public class ClientProxy extends CommonProxy {
         Runtime.getRuntime().addShutdownHook(new Thread(new Runnable() {
             public void run() { ClientTickHandler.shutdownClicker(); }
         }, "Abaser-Shutdown"));
+        try {
+            Abaser.logger.info("Config UI: MoulConfig processor built with "
+                    + net.zaminmc.abaser.ui.AbaserConfigScreen.probe() + " categories");
+        } catch (Throwable ex) {
+            Abaser.logger.error("Config UI: MoulConfig probe failed", ex);
+        }
         Abaser.logger.info("Abaser ready -- join a world and the Abaser Clicker exe starts in your tray");
     }
 }

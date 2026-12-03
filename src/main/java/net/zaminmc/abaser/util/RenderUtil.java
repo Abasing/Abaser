@@ -17,6 +17,11 @@ public final class RenderUtil {
 
     /** Prepares clean line drawing in world space (depth-aware by default). */
     public static void beginLines(boolean throughWalls) {
+        beginLines(throughWalls, 1.5F);
+    }
+
+    /** Same, with an explicit line width (0.5..8). */
+    public static void beginLines(boolean throughWalls, float lineWidth) {
         GlStateManager.pushMatrix();
         GlStateManager.disableTexture2D();
         GlStateManager.enableBlend();
@@ -27,7 +32,7 @@ public final class RenderUtil {
         } else {
             GlStateManager.enableDepth();
         }
-        GL11.glLineWidth(1.5F);
+        GL11.glLineWidth(Math.max(0.5F, Math.min(8.0F, lineWidth)));
         GL11.glBegin(GL11.GL_LINES);
     }
 

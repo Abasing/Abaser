@@ -118,6 +118,22 @@ public class AbaserConfig extends Config {
         return Property.wrap(setter);
     }
 
+    /** An ARGB-hex text bridge with typo tolerance (keeps the old value). */
+    private static Property<String> hexColor(final String key, final Getter<Integer> get, final Writer<Integer> set) {
+        return bridge(new GetSetter<String>() {
+            @Override public String get() { return String.format("0x%08X", get.get()); }
+            @Override public void set(String value) {
+                try {
+                    int decoded = Integer.decode(value.trim());
+                    set.write(decoded);
+                    AspaConfig.setOverride(Abaser.configDir, key, String.format("0x%08X", decoded));
+                } catch (NumberFormatException ignored) {
+                    // keep the previous color; a typo must not reset the config
+                }
+            }
+        });
+    }
+
     /** Writes a ConfigCache-backed value + persists it in aspa.cfg. */
     private static <T> Property<T> cached(final String key, final Getter<T> get, final Writer<T> set) {
         return bridge(new GetSetter<T>() {
@@ -256,6 +272,14 @@ public class AbaserConfig extends Config {
             @Override public void write(Integer value) { ConfigCache.combatCorrelationTicks = value; }
         });
 
+        @ConfigOption(name = "Combat HUD", desc = "The floating In Combat / uncertain / Out of Combat element.")
+        @ConfigEditorBoolean
+        public Property<Boolean> combatHud = hudModule("combat");
+
+        @ConfigOption(name = "Spawn exclusion", desc = "No combat evidence is accepted or refreshed inside the spawn region (region manager's \"spawn\" region; the abaser_aim.json box until one is defined).")
+        @ConfigEditorInfoText(infoTitle = "Spawn exclusion")
+        public boolean spawnExclusionInfo;
+
         @ConfigOption(name = "Combat-start patterns", desc = "Comma-separated regexes matched against normalized chat as AUTHORITATIVE combat starts. Capture Twerion's real line with debug on.")
         @ConfigEditorText
         public Property<String> startPatterns = bridge(new GetSetter<String>() {
@@ -389,11 +413,32 @@ public class AbaserConfig extends Config {
             @Override public void set(Boolean v) { AimAssist.cfg.bowPrediction = v; }
         });
 
+        @ConfigOption(name = "Prediction horizon", desc = "Max lead ticks for the velocity estimate (caps how far ahead jitter can throw the aim).")
+        @ConfigEditorSlider(minValue = 1, maxValue = 40, minStep = 1)
+        public Property<Integer> horizon = aimField("aim.bowPredictionHorizonTicks", new FieldGetter<Integer>() {
+            @Override public Integer get() { return AimAssist.cfg.bowPredictionHorizonTicks; }
+            @Override public void set(Integer v) { AimAssist.cfg.bowPredictionHorizonTicks = v; }
+        });
+
+        @ConfigOption(name = "Target stickiness", desc = "Keep the current target while it stays valid (no flip-flopping between two players).")
+        @ConfigEditorBoolean
+        public Property<Boolean> sticky = aimField("aim.bowSticky", new FieldGetter<Boolean>() {
+            @Override public Boolean get() { return AimAssist.cfg.bowSticky; }
+            @Override public void set(Boolean v) { AimAssist.cfg.bowSticky = v; }
+        });
+
         @ConfigOption(name = "Require bow draw", desc = "Assist only while charging a shot.")
         @ConfigEditorBoolean
         public Property<Boolean> requireDraw = aimField("aim.bowRequireDraw", new FieldGetter<Boolean>() {
             @Override public Boolean get() { return AimAssist.cfg.bowRequireDraw; }
             @Override public void set(Boolean v) { AimAssist.cfg.bowRequireDraw = v; }
+        });
+
+        @ConfigOption(name = "Require attack", desc = "Assist only while the attack key is held.")
+        @ConfigEditorBoolean
+        public Property<Boolean> requireAttack = aimField("aim.bowRequireAttack", new FieldGetter<Boolean>() {
+            @Override public Boolean get() { return AimAssist.cfg.bowRequireAttack; }
+            @Override public void set(Boolean v) { AimAssist.cfg.bowRequireAttack = v; }
         });
     }
 
@@ -430,6 +475,51 @@ public class AbaserConfig extends Config {
             @Override public void write(Boolean value) { ConfigCache.espThroughWalls = value; }
         });
 
+        @ConfigOption(name = "Line width", desc = "Box/tracer line width.")
+        @ConfigEditorSlider(minValue = 0.5f, maxValue = 8, minStep = 0.5f)
+        public Property<Double> lineWidth = AbaserConfig.cached("esp.lineWidth", new Getter<Double>() {
+            @Override public Double get() { return (double) ConfigCache.espLineWidth; }
+        }, new Writer<Double>() {
+            @Override public void write(Double value) { ConfigCache.espLineWidth = value.floatValue(); }
+        });
+
+        @ConfigOption(name = "Color mode", desc = "auto = health tint, custom = the fixed color below.")
+        @ConfigEditorDropdown(values = {"Auto", "Custom"})
+        public Property<Integer> colorMode = AbaserConfig.cached("esp.colorMode", new Getter<Integer>() {
+            @Override public Integer get() { return "custom".equals(ConfigCache.espColorMode) ? 1 : 0; }
+        }, new Writer<Integer>() {
+            @Override public void write(Integer value) {
+                ConfigCache.espColorMode = value == 1 ? "custom" : "auto";
+                AspaConfig.setOverride(Abaser.configDir, "esp.colorMode", ConfigCache.espColorMode);
+            }
+        });
+
+        @ConfigOption(name = "Custom color", desc = "ARGB hex, used when the mode is custom (e.g. 0x90FF5555).")
+        @ConfigEditorText
+        public Property<String> color = bridge(new GetSetter<String>() {
+            @Override public String get() { return String.format("0x%08X", ConfigCache.espColor); }
+            @Override public void set(String value) {
+                try {
+                    ConfigCache.espColor = Integer.decode(value.trim());
+                    AspaConfig.setOverride(Abaser.configDir, "esp.color",
+                            String.format("0x%08X", ConfigCache.espColor));
+                } catch (NumberFormatException ignored) {
+                    // keep the previous color; a typo must not reset the config
+                }
+            }
+        });
+
+        @ConfigOption(name = "Tracer origin", desc = "eye = from your eye position, bottom = from the bottom-center of the screen.")
+        @ConfigEditorDropdown(values = {"Eye", "Bottom"})
+        public Property<Integer> tracerOrigin = AbaserConfig.cached("esp.tracerOrigin", new Getter<Integer>() {
+            @Override public Integer get() { return "bottom".equals(ConfigCache.espTracerOrigin) ? 1 : 0; }
+        }, new Writer<Integer>() {
+            @Override public void write(Integer value) {
+                ConfigCache.espTracerOrigin = value == 1 ? "bottom" : "eye";
+                AspaConfig.setOverride(Abaser.configDir, "esp.tracerOrigin", ConfigCache.espTracerOrigin);
+            }
+        });
+
         @ConfigOption(name = "Max distance", desc = "Blocks (the client only tracks players the server sends).")
         @ConfigEditorSlider(minValue = 4, maxValue = 512, minStep = 4)
         public Property<Integer> distance = AbaserConfig.cached("esp.distance", new Getter<Integer>() {
@@ -454,6 +544,14 @@ public class AbaserConfig extends Config {
             @Override public void write(Boolean value) { ConfigCache.espShowHealth = value; }
         });
 
+        @ConfigOption(name = "Health bar", desc = "Bar under the info line, scaled by (server-synced) health.")
+        @ConfigEditorBoolean
+        public Property<Boolean> infoHealthBar = AbaserConfig.cached("esp.infoHealthBar", new Getter<Boolean>() {
+            @Override public Boolean get() { return ConfigCache.espShowHealthBar; }
+        }, new Writer<Boolean>() {
+            @Override public void write(Boolean value) { ConfigCache.espShowHealthBar = value; }
+        });
+
         @ConfigOption(name = "Distance", desc = "Blocks to the player.")
         @ConfigEditorBoolean
         public Property<Boolean> infoDistance = AbaserConfig.cached("esp.infoDistance", new Getter<Boolean>() {
@@ -468,6 +566,14 @@ public class AbaserConfig extends Config {
             @Override public Boolean get() { return ConfigCache.espShowArmor; }
         }, new Writer<Boolean>() {
             @Override public void write(Boolean value) { ConfigCache.espShowArmor = value; }
+        });
+
+        @ConfigOption(name = "Armor icons", desc = "Render the four armor slots as item icons instead of the points row.")
+        @ConfigEditorBoolean
+        public Property<Boolean> infoArmorIcons = AbaserConfig.cached("esp.infoArmorIcons", new Getter<Boolean>() {
+            @Override public Boolean get() { return ConfigCache.espShowArmorIcons; }
+        }, new Writer<Boolean>() {
+            @Override public void write(Boolean value) { ConfigCache.espShowArmorIcons = value; }
         });
 
         @ConfigOption(name = "Held item", desc = "Item name row.")
@@ -510,12 +616,36 @@ public class AbaserConfig extends Config {
     }
 
     public static class Regions {
-        @ConfigOption(name = "Render regions", desc = "Wireframes + gold waypoint beams for this server.")
+        @ConfigOption(name = "Render regions", desc = "Wireframes + waypoint beams for this server.")
         @ConfigEditorBoolean
         public Property<Boolean> render = AbaserConfig.cached("regions.render", new Getter<Boolean>() {
             @Override public Boolean get() { return ConfigCache.regionRender; }
         }, new Writer<Boolean>() {
             @Override public void write(Boolean value) { ConfigCache.regionRender = value; }
+        });
+
+        @ConfigOption(name = "Region color", desc = "Wireframes for normal regions (ARGB hex, default gold 0x66FFC744).")
+        @ConfigEditorText
+        public Property<String> color = hexColor("regions.color", new Getter<Integer>() {
+            @Override public Integer get() { return ConfigCache.regionColor; }
+        }, new Writer<Integer>() {
+            @Override public void write(Integer value) { ConfigCache.regionColor = value; }
+        });
+
+        @ConfigOption(name = "Spawn color", desc = "Wireframe color for the spawn exclusion region (default orange 0x66FFAA00).")
+        @ConfigEditorText
+        public Property<String> spawnColor = hexColor("regions.spawnColor", new Getter<Integer>() {
+            @Override public Integer get() { return ConfigCache.regionSpawnColor; }
+        }, new Writer<Integer>() {
+            @Override public void write(Integer value) { ConfigCache.regionSpawnColor = value; }
+        });
+
+        @ConfigOption(name = "Death color", desc = "Last Death marker color (default red 0x88FF3B30).")
+        @ConfigEditorText
+        public Property<String> deathColor = hexColor("regions.deathColor", new Getter<Integer>() {
+            @Override public Integer get() { return ConfigCache.regionDeathColor; }
+        }, new Writer<Integer>() {
+            @Override public void write(Integer value) { ConfigCache.regionDeathColor = value; }
         });
 
         @ConfigOption(name = "How to define", desc = "/abaser region pos1 + pos2 mark the corners, /abaser region define <name> saves it, /abaser region home <name> <homename> attaches navigation.")

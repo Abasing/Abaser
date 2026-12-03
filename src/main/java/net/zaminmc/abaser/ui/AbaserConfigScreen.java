@@ -18,6 +18,25 @@ public final class AbaserConfigScreen {
     private AbaserConfigScreen() {
     }
 
+    /**
+     * Startup probe: builds the real config processor once (catching shaded
+     * MoulConfig class problems and option wiring exceptions at launch, not
+     * at first use) and counts the annotated categories.
+     */
+    public static int probe() {
+        AbaserConfig config = new AbaserConfig();
+        MoulConfigProcessor<AbaserConfig> processor = MoulConfigProcessor.withDefaults(config);
+        new ConfigProcessorDriver(processor).processConfig(config);
+        processor.requireFinalized();
+        int categories = 0;
+        for (java.lang.reflect.Field field : config.getClass().getFields()) {
+            if (field.isAnnotationPresent(io.github.notenoughupdates.moulconfig.annotations.Category.class)) {
+                categories++;
+            }
+        }
+        return categories;
+    }
+
     /** The configuration screen; accessible with or without the clicker running. */
     public static GuiScreen create() {
         if (processor == null) {

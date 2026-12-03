@@ -178,7 +178,7 @@ public class CommandAbaser extends CommandBase {
         @Override public String usage() { return "combat status — show the current combat estimate"; }
         @Override public void execute(ICommandSender sender, String[] args) {
             AbaserFeatures features = AbaserFeatures.get();
-            if (args.length >= 1 && "status".equalsIgnoreCase(args[0]) && features != null) {
+            if (args.length == 0 || ("status".equalsIgnoreCase(args[0])) && features != null) {
                 net.zaminmc.abaser.features.combat.CombatTracker tracker = features.combatTracker();
                 if (tracker.isInCombat()) {
                     msg(sender, "In Combat: " + net.zaminmc.abaser.util.TickMath.ceilSecondsAtLeastOne(

@@ -74,7 +74,10 @@ public final class AimAssistConfig {
     public float bowVerticalStrength = 1.0F;
     public float bowSmoothFactor = 0.4F;
     public boolean bowPrediction = true;     // aim at the interception point
+    public int bowPredictionHorizonTicks = 10; // max lead ticks for the velocity estimate
+    public boolean bowSticky = true;         // keep-target hysteresis like the melee assist
     public boolean bowRequireDraw = true;    // assist only while charging
+    public boolean bowRequireAttack = false; // assist only while the attack key is held
 
     // exceptions + lock-in
     public List<String> manualExceptions = new ArrayList<String>();
@@ -94,11 +97,16 @@ public final class AimAssistConfig {
         bowHorizontalStrength = clampF(bowHorizontalStrength, 0.0F, 2.0F);
         bowVerticalStrength = clampF(bowVerticalStrength, 0.0F, 2.0F);
         bowSmoothFactor = clampF(bowSmoothFactor, 0.05F, 1.0F);
+        bowPredictionHorizonTicks = clampI(bowPredictionHorizonTicks, 1, 40);
         fov         = clampF(fov, 30.0F, 180.0F);
         strength    = clampF(strength, 0.0F, 1.0F);
         horizontalStrength = clampF(horizontalStrength, 0.0F, 2.0F);
         verticalStrength   = clampF(verticalStrength, 0.0F, 2.0F);
         smoothFactor       = clampF(smoothFactor, 0.05F, 1.0F);
+    }
+
+    private static int clampI(int v, int lo, int hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
     }
 
     private static float clampF(float v, float lo, float hi) {

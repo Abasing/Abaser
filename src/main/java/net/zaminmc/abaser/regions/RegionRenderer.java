@@ -19,9 +19,6 @@ import java.util.List;
  */
 public final class RegionRenderer {
 
-    private static final int REGION_COLOR = 0x66FFC744;
-    private static final int SPAWN_COLOR = 0x66FFAA00;
-    private static final int DEATH_COLOR = 0x88FF3B30;
     private static final float BEAM_HEIGHT = 3.0F;
 
     /** World-space pass (RenderWorldLastEvent): wireframes + waypoint beams. */
@@ -58,13 +55,16 @@ public final class RegionRenderer {
                 continue; // render budget: far regions stay in the waypoint list only
             }
             RenderUtil.boxEdges(r.minX, r.minY, r.minZ, r.maxX + 1.0, r.maxY + 1.0, r.maxZ + 1.0,
-                    r == spawn ? SPAWN_COLOR : REGION_COLOR);
+                    r == spawn ? net.zaminmc.abaser.core.config.ConfigCache.regionSpawnColor
+                            : net.zaminmc.abaser.core.config.ConfigCache.regionColor);
         }
         for (Waypoint w : waypoints) {
             if (distance(vx, vy, vz, w.x, w.y, w.z) > 128.0) {
                 continue;
             }
-            int color = w.kind == Waypoint.Kind.DEATH ? DEATH_COLOR : SPAWN_COLOR;
+            int color = w.kind == Waypoint.Kind.DEATH
+                    ? net.zaminmc.abaser.core.config.ConfigCache.regionDeathColor
+                    : net.zaminmc.abaser.core.config.ConfigCache.regionSpawnColor;
             RenderUtil.line(w.x - 0.4, w.y - BEAM_HEIGHT, w.z, w.x - 0.4, w.y + 1.0, w.z, color);
             RenderUtil.line(w.x + 0.4, w.y - BEAM_HEIGHT, w.z, w.x + 0.4, w.y + 1.0, w.z, color);
             RenderUtil.line(w.x, w.y - BEAM_HEIGHT, w.z - 0.4, w.x, w.y - BEAM_HEIGHT, w.z + 0.4, color);

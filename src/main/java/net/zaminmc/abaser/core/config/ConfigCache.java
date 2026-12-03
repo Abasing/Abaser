@@ -62,6 +62,9 @@ public final class ConfigCache {
 
     // regions
     public static boolean regionRender = true;
+    public static int regionColor = 0x66FFC744;
+    public static int regionSpawnColor = 0x66FFAA00;
+    public static int regionDeathColor = 0x88FF3B30;
 
     // targets
     public static boolean autoTargetEnabled = true;
@@ -76,10 +79,18 @@ public final class ConfigCache {
     public static boolean espBox2d = false;
     public static boolean espTracers = false;
     public static boolean espThroughWalls = true;
+    public static float espLineWidth = 1.5F;
+    /** "auto" = health tint, "custom" = espColor. */
+    public static String espColorMode = "auto";
+    public static int espColor = 0x90FF5555;
+    /** "eye" = from the eye position, "bottom" = from the bottom-center of the screen. */
+    public static String espTracerOrigin = "eye";
     public static boolean espShowInfo = true;
     public static boolean espShowHealth = true;
+    public static boolean espShowHealthBar = true;
     public static boolean espShowDistance = true;
     public static boolean espShowArmor = true;
+    public static boolean espShowArmorIcons = false;
     public static boolean espShowHeld = true;
 
     /** Per-module cache: enabled / anchor x / y / scale. */

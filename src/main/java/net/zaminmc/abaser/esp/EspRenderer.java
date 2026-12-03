@@ -101,32 +101,44 @@ public final class EspRenderer {
         if (!box && !tracers) {
             return;
         }
-        RenderUtil.beginLines(throughWalls);
+        RenderUtil.beginLines(throughWalls, ConfigCache.espLineWidth);
         RenderUtil.cameraOffset();
         for (int i = 0; i < frame.size(); i++) {
             PlayerInfo info = frame.get(i);
+            int color = colorFor(info);
             if (box) {
                 RenderUtil.boxEdges(info.boxMinX, info.boxMinY, info.boxMinZ,
-                        info.boxMaxX, info.boxMaxY, info.boxMaxZ, colorFor(info));
+                        info.boxMaxX, info.boxMaxY, info.boxMaxZ, color);
             }
             if (tracers) {
                 Entity viewer = mc.getRenderViewEntity() == null ? mc.thePlayer : mc.getRenderViewEntity();
-                double eyeY = viewer.lastTickPosY + (viewer.posY - viewer.lastTickPosY) * partialTicks
-                        + viewer.getEyeHeight();
-                RenderUtil.line(viewer.lastTickPosX + (viewer.posX - viewer.lastTickPosX) * partialTicks,
-                        eyeY,
-                        viewer.lastTickPosZ + (viewer.posZ - viewer.lastTickPosZ) * partialTicks,
+                double ox, oy, oz;
+                if ("bottom".equals(ConfigCache.espTracerOrigin)) {
+                    // bottom-center of the screen in world space (fixed 1 block ahead of the viewer)
+                    ox = viewer.posX - Math.sin(Math.toRadians(viewer.rotationYaw)) * 1.0;
+                    oy = viewer.lastTickPosY + (viewer.posY - viewer.lastTickPosY) * partialTicks - 1.2;
+                    oz = viewer.posZ + Math.cos(Math.toRadians(viewer.rotationYaw)) * 1.0;
+                } else {
+                    ox = viewer.lastTickPosX + (viewer.posX - viewer.lastTickPosX) * partialTicks;
+                    oy = viewer.lastTickPosY + (viewer.posY - viewer.lastTickPosY) * partialTicks
+                            + viewer.getEyeHeight();
+                    oz = viewer.lastTickPosZ + (viewer.posZ - viewer.lastTickPosZ) * partialTicks;
+                }
+                RenderUtil.line(ox, oy, oz,
                         (info.boxMinX + info.boxMaxX) / 2.0,
                         (info.boxMinY + info.boxMaxY) / 2.0,
                         (info.boxMinZ + info.boxMaxZ) / 2.0,
-                        colorFor(info));
+                        color);
             }
         }
         RenderUtil.endLines();
     }
 
-    /** Health-tinted ESP color: green -> red as health drops. */
+    /** Health-tinted ESP color (auto mode) or the configured fixed color. */
     public static int colorFor(PlayerInfo info) {
+        if ("custom".equals(ConfigCache.espColorMode)) {
+            return ConfigCache.espColor;
+        }
         EntityPlayer p = info.player;
         float max = p.getMaxHealth() <= 0.0F ? 20.0F : p.getMaxHealth();
         float ratio = Math.max(0.0F, Math.min(1.0F, (info.health + info.absorption) / max));
@@ -207,7 +219,37 @@ public final class EspRenderer {
         mc.fontRendererObj.drawStringWithShadow(text, tx, yTop - 10, 0xFFFFFFFF);
 
         int row = 0;
-        if (ConfigCache.espShowArmor && info.armorPoints > 0) {
+        // the health bar sits where the box top edge is; server-masked
+        // health (0 <= health <= 0 with max > 0) renders as unknown, not zero
+        if (ConfigCache.espShowHealthBar && boxWideEnough(x, x2)) {
+            EntityPlayer p = info.player;
+            float max = p.getMaxHealth() <= 0.0F ? 20.0F : p.getMaxHealth();
+            float ratio = Math.max(0.0F, Math.min(1.0F, (info.health + info.absorption) / max));
+            int barWidth = Math.min(x2 - x, 40);
+            int barX = (x + x2) / 2 - barWidth / 2;
+            int r = (int) ((1.0F - ratio) * 255.0F);
+            int g = (int) (ratio * 255.0F);
+            net.minecraft.client.gui.Gui.drawRect(barX - 1, yTop + 1 + row * 9, barX + barWidth + 1, yTop + 4 + row * 9, 0xB0202020);
+            net.minecraft.client.gui.Gui.drawRect(barX, yTop + 2 + row * 9,
+                    barX + Math.max(1, (int) (barWidth * ratio)), yTop + 3 + row * 9,
+                    0xFF000000 | (r << 16) | (g << 8) | 0x50);
+            row++;
+        }
+        if (ConfigCache.espShowArmorIcons && info.armorPoints > 0 && boxWideEnough(x, x2)) {
+            net.minecraft.item.ItemStack[] armor = new net.minecraft.item.ItemStack[4];
+            for (int slot = 0; slot < 4; slot++) {
+                armor[slot] = info.player.getCurrentArmor(slot);
+            }
+            net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
+            int iconX = (x + x2) / 2 - 36;
+            for (int slot = 0; slot < 4; slot++) {
+                if (armor[slot] != null) {
+                    mc.getRenderItem().renderItemAndEffectIntoGUI(armor[slot], iconX + slot * 18, yTop + 1 + row * 9);
+                }
+            }
+            net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
+            row++;
+        } else if (ConfigCache.espShowArmor && info.armorPoints > 0) {
             mc.fontRendererObj.drawStringWithShadow(info.armorPoints + " armor",
                     x, yTop + 2 + row * 9, 0xFFC8C8C8);
             row++;
@@ -219,5 +261,10 @@ public final class EspRenderer {
             }
             mc.fontRendererObj.drawStringWithShadow(held, x, yTop + 2 + row * 9, 0xFFC8C8C8);
         }
+    }
+
+    /** The bar/icons need a projected box wide enough to stay readable. */
+    private static boolean boxWideEnough(int x, int x2) {
+        return x2 - x >= 24;
     }
 }
