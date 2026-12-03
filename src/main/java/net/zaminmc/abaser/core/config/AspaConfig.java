@@ -126,6 +126,7 @@ public final class AspaConfig {
         readModule(config, "hud.armor", true, 5, 130, 1.0);
         readModule(config, "hud.combat", true, 5, 155, 1.0);
         readModule(config, "hud.heal", true, 5, 175, 1.0);
+        readModule(config, "hud.notifications", true, 5, 195, 1.0);
 
         if (config.hasChanged()) {
             config.save();

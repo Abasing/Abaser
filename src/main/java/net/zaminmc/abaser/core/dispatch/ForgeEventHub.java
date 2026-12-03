@@ -4,6 +4,8 @@ import net.zaminmc.abaser.core.debug.AspDebugger;
 import net.zaminmc.abaser.features.combat.CombatFeature;
 import net.zaminmc.abaser.features.guider.EventGuider;
 import net.zaminmc.abaser.regions.AbaserRegions;
+import net.zaminmc.abaser.moggers.MoggerFeature;
+import net.zaminmc.abaser.targets.TargetFeature;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -29,6 +31,8 @@ public final class ForgeEventHub {
     private LifecycleManager lifecycle;
     private EventGuider guider;
     private AbaserRegions regions;
+    private MoggerFeature mogger;
+    private TargetFeature target;
 
     /** Late attachment: keeps the hub constructible without feature deps. */
     public void attach(CombatFeature combatFeature, LifecycleManager lifecycle) {
@@ -50,6 +54,12 @@ public final class ForgeEventHub {
     /** Extra world-space renderers (ESP, trajectory) run after the regions pass. */
     public void attachWorldRenderer(WorldRenderer renderer) {
         this.worldRenderer = renderer;
+    }
+
+    /** Late attachment of the mogger + target chat listeners. */
+    public void attachPlayerLists(MoggerFeature mogger, TargetFeature target) {
+        this.mogger = mogger;
+        this.target = target;
     }
 
     public interface WorldRenderer {
@@ -95,6 +105,12 @@ public final class ForgeEventHub {
         }
         if (guider != null) {
             guider.onChatLine(line); // §4.10: event announcements -> waypoints
+        }
+        if (mogger != null) {
+            mogger.onChat(line); // kill confirmations -> announcements
+        }
+        if (target != null) {
+            target.onChat(line); // death confirmations -> auto targets
         }
     }
 

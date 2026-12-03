@@ -23,6 +23,13 @@ import net.zaminmc.abaser.features.combat.CombatFeature;
 import net.zaminmc.abaser.features.combat.CombatTracker;
 import net.zaminmc.abaser.features.guider.EventGuider;
 import net.zaminmc.abaser.features.guider.GuiderCommands;
+import net.zaminmc.abaser.features.hudpack.NotificationsModule;
+import net.zaminmc.abaser.moggers.MoggerCommands;
+import net.zaminmc.abaser.moggers.MoggerFeature;
+import net.zaminmc.abaser.moggers.MoggerManager;
+import net.zaminmc.abaser.targets.TargetCommands;
+import net.zaminmc.abaser.targets.TargetFeature;
+import net.zaminmc.abaser.targets.TargetManager;
 import net.zaminmc.abaser.features.heal.HealFeature;
 import net.zaminmc.abaser.features.hudpack.ArmorModule;
 import net.zaminmc.abaser.features.hudpack.CombatModule;
@@ -95,6 +102,11 @@ public final class AbaserFeatures {
     private final UpdateChecker updateChecker;
     private final List<HudModule> hudModules;
     private final AbaserRegions regions;
+    private final MoggerManager moggerManager;
+    private final MoggerFeature moggerFeature;
+    private final TargetManager targetManager;
+    private final TargetFeature targetFeature;
+    private final NotificationsModule notifications;
 
     public AbaserFeatures(Minecraft mc) {
         instance = this;
@@ -179,6 +191,20 @@ public final class AbaserFeatures {
         guiderFeature = new EventGuider(mc, input);
         lifecycle.registerLifecycleAware(guiderFeature);
 
+        // --- moggers + targets (§10-§12): player lists, announcements,
+        //     bounty automation, three-death auto-target ---
+        moggerManager = new MoggerManager(Abaser.configDir);
+        moggerFeature = new MoggerFeature(moggerManager);
+        targetManager = new TargetManager(Abaser.configDir);
+        targetFeature = new TargetFeature(targetManager, new TargetFeature.NotificationSink() {
+            @Override public void notify(String text) {
+                notifications.notify(text);
+                ChatUtil.localMessage("\u00a7d[Abaser]\u00a77 " + text);
+            }
+        });
+        lifecycle.registerLifecycleAware(targetFeature);
+        input.registerAction("quickTarget", "key.abaser.quicktarget", Keyboard.KEY_NONE, Abaser.NAME);
+
         hudModules = new ArrayList<HudModule>();
         hudModules.add(new KeystrokesModule());
         hudModules.add(new CpsModule());
@@ -188,6 +214,8 @@ public final class AbaserFeatures {
         hudModules.add(new ArmorModule());
         hudModules.add(new CombatModule());
         hudModules.add(new HealModule());
+        hudModules.add(new NotificationsModule());
+        notifications = (NotificationsModule) hudModules.get(hudModules.size() - 1);
 
         OverlayRenderer overlay = new OverlayRenderer(mc, hudModules);
         overlay.addLayer(guiderFeature);
@@ -215,6 +243,12 @@ public final class AbaserFeatures {
         tickHub.register(coordAutomation::onTick);       // 10. coordinate edges
         tickHub.register(heldAutomation::onTick);        // 11. main-hand edges
         tickHub.register(guiderFeature::onClientTick);   // 12. waypoint expiry + guider key edge
+        tickHub.register(targetFeature::onClientTick);   // 12.5 bounty pump
+        tickHub.register(() -> {                         // 12.6 quick target mark
+            if (input.consumePress("quickTarget")) {
+                targetFeature.quickMark();
+            }
+        });
         tickHub.register(updateChecker::onTick);         // 13. update notice delivery
         tickHub.register(() -> {                         // 14. panel + HUD editor keys
             if (input.consumePress("panel") && mc.currentScreen == null && mc.thePlayer != null) {
@@ -235,11 +269,15 @@ public final class AbaserFeatures {
         MinecraftForge.EVENT_BUS.register(eventHub);
         eventHub.attach(combatFeature, lifecycle);
         eventHub.attachGuider(guiderFeature);
+        eventHub.attachRegions(regions);
+        eventHub.attachPlayerLists(moggerFeature, targetFeature);
 
         AspDebugger.log("INIT wired: participants=" + tickHub.participantCount() + " features=7 (incl. guider) + hud(6 modules) + updater");
     }
 
     public AbaserRegions regions() { return regions; }
+    public TargetFeature targets() { return targetFeature; }
+    public MoggerFeature moggers() { return moggerFeature; }
 
     public InputManager input() { return input; }
     public TickScheduler scheduler() { return scheduler; }
@@ -275,6 +313,8 @@ public final class AbaserFeatures {
         subs.add(new HudCommands(hudModules));
         subs.add(new GuiderCommands(guiderFeature));
         subs.add(new RegionCommands(regions.manager(), regions.selection(), Abaser.configDir));
+        subs.add(new MoggerCommands(moggerFeature));
+        subs.add(new TargetCommands(targetFeature));
         return subs;
     }
 }

@@ -19,6 +19,13 @@ public final class ChatUtil {
         }
     }
 
+    /** Sends a public chat message (announcements). Null-player safe. */
+    public static void sendChat(EntityPlayerSP player, String message) {
+        if (player != null && message != null && !message.isEmpty()) {
+            player.sendChatMessage(message);
+        }
+    }
+
     /** Shows a local client-side message (never sent to the server). */
     public static void localMessage(String text) {
         EntityPlayerSP player = Minecraft.getMinecraft().thePlayer;
