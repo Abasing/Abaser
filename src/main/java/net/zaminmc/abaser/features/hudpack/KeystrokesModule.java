@@ -29,10 +29,7 @@ public final class KeystrokesModule extends HudModule {
     }
 
     @Override
-    public void render(Minecraft mc, ScaledResolution res, float partialTicks) {
-        int x = baseX(res);
-        int y = baseY(res);
-
+    protected void renderBody(Minecraft mc, ScaledResolution res, float partialTicks) {
         boolean w = mc.gameSettings.keyBindForward.isKeyDown();
         boolean a = mc.gameSettings.keyBindLeft.isKeyDown();
         boolean s = mc.gameSettings.keyBindBack.isKeyDown();
@@ -42,19 +39,19 @@ public final class KeystrokesModule extends HudModule {
         boolean space = mc.gameSettings.keyBindJump.isKeyDown();
 
         // row 1: centered W
-        cell(mc, x + CELL + GAP, y, CELL, CELL, w, "W");
+        cell(mc, CELL + GAP, 0, CELL, CELL, w, "W");
         // row 2: A S D
-        int row2 = y + CELL + GAP;
-        cell(mc, x, row2, CELL, CELL, a, "A");
-        cell(mc, x + CELL + GAP, row2, CELL, CELL, s, "S");
-        cell(mc, x + (CELL + GAP) * 2, row2, CELL, CELL, d, "D");
+        int row2 = CELL + GAP;
+        cell(mc, 0, row2, CELL, CELL, a, "A");
+        cell(mc, CELL + GAP, row2, CELL, CELL, s, "S");
+        cell(mc, (CELL + GAP) * 2, row2, CELL, CELL, d, "D");
         // row 3: LMB / RMB (half width each)
         int row3 = row2 + CELL + GAP;
-        cell(mc, x, row3, (W - GAP) / 2, CELL, lmb, "LMB");
-        cell(mc, x + (W - GAP) / 2 + GAP, row3, (W - GAP) / 2, CELL, rmb, "RMB");
+        cell(mc, 0, row3, (W - GAP) / 2, CELL, lmb, "LMB");
+        cell(mc, (W - GAP) / 2 + GAP, row3, (W - GAP) / 2, CELL, rmb, "RMB");
         // row 4: space bar
         int row4 = row3 + CELL + GAP;
-        cell(mc, x, row4, W, CELL, space, "-----");
+        cell(mc, 0, row4, W, CELL, space, "-----");
     }
 
     private static void cell(Minecraft mc, int x, int y, int w, int h, boolean down, String label) {

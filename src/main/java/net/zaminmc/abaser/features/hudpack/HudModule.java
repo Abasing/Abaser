@@ -3,6 +3,7 @@ package net.zaminmc.abaser.features.hudpack;
 import net.zaminmc.abaser.core.config.ConfigCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
 
 /**
  * HUD module base (plan §4.7): enabled + anchor x/y + scale, persisted in
@@ -48,6 +49,10 @@ public abstract class HudModule {
         return cache.scale;
     }
 
+    public void setScale(double value) {
+        cache.scale = value;
+    }
+
     /** Editor drag: store the anchor in this module's own anchoring semantics. */
     public void dragTo(int screenX, int screenY, ScaledResolution res) {
         if (isRightAnchored()) {
@@ -71,7 +76,20 @@ public abstract class HudModule {
 
     public abstract int getHeight();
 
-    public abstract void render(Minecraft mc, ScaledResolution res, float partialTicks);
+    /** The one render entry point: anchors, then scale, then the body. */
+    public final void render(Minecraft mc, ScaledResolution res, float partialTicks) {
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(baseX(res), baseY(res), 0);
+        float s = (float) scale();
+        if (s != 1.0F) {
+            GlStateManager.scale(s, s, 1.0F);
+        }
+        renderBody(mc, res, partialTicks);
+        GlStateManager.popMatrix();
+    }
+
+    /** The module's own drawing, relative to (0, 0) — anchors + scale applied. */
+    protected abstract void renderBody(Minecraft mc, ScaledResolution res, float partialTicks);
 
     // ------------------------------------------------------------------ drawing helpers (1.8-safe)
 

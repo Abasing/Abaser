@@ -26,10 +26,8 @@ public final class ArmorModule extends HudModule {
     }
 
     @Override
-    public void render(Minecraft mc, ScaledResolution res, float partialTicks) {
-        int x = baseX(res);
-        int y = baseY(res);
-        panel(mc, x, y, getWidth(), getHeight());
+    protected void renderBody(Minecraft mc, ScaledResolution res, float partialTicks) {
+        panel(mc, 0, 0, getWidth(), getHeight());
 
         if (mc.thePlayer == null) {
             return;
@@ -42,13 +40,13 @@ public final class ArmorModule extends HudModule {
         RenderHelper.enableGUIStandardItemLighting();
         for (int i = 0; i < 4; i++) {
             if (stacks[i] != null) {
-                mc.getRenderItem().renderItemAndEffectIntoGUI(stacks[i], x + 1 + i * 18, y + 1);
+                mc.getRenderItem().renderItemAndEffectIntoGUI(stacks[i], 1 + i * 18, 1);
             }
         }
         RenderHelper.disableStandardItemLighting();
 
         // percent row: one number per slot
-        int px = x + 9;
+        int px = 9;
         for (int i = 0; i < 4; i++) {
             int pct = -1;
             if (stacks[i] != null && stacks[i].getMaxDamage() > 0) {
@@ -58,7 +56,7 @@ public final class ArmorModule extends HudModule {
             }
             String label = pct < 0 ? "--" : pct + "";
             int color = pct < 0 ? 0xFF9A9A9A : pct > 50 ? 0xFF55FF55 : pct > 20 ? 0xFFFFFF55 : 0xFFFF5555;
-            text(mc, label, px + i * 18 - mc.fontRendererObj.getStringWidth(label) / 2, y + 17, color);
+            text(mc, label, px + i * 18 - mc.fontRendererObj.getStringWidth(label) / 2, 17, color);
         }
     }
 }

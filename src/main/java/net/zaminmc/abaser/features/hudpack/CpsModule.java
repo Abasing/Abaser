@@ -33,7 +33,7 @@ public final class CpsModule extends HudModule {
     }
 
     @Override
-    public void render(Minecraft mc, ScaledResolution res, float partialTicks) {
+    protected void renderBody(Minecraft mc, ScaledResolution res, float partialTicks) {
         boolean lmb = mc.gameSettings.keyBindAttack.isKeyDown();
         boolean rmb = mc.gameSettings.keyBindUseItem.isKeyDown();
         long now = System.currentTimeMillis();
@@ -54,7 +54,7 @@ public final class CpsModule extends HudModule {
         }
         cached = "CPS: " + left.size() + " | " + right.size();
 
-        panel(mc, baseX(res), baseY(res), getWidth(), getHeight());
-        text(mc, cached, baseX(res) + 4, baseY(res) + 3, 0xFFFFFFFF);
+        panel(mc, 0, 0, getWidth(), getHeight());
+        text(mc, cached, 4, 3, 0xFFFFFFFF);
     }
 }

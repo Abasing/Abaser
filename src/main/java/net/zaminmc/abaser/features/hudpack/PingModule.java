@@ -26,7 +26,7 @@ public final class PingModule extends HudModule {
     }
 
     @Override
-    public void render(Minecraft mc, ScaledResolution res, float partialTicks) {
+    protected void renderBody(Minecraft mc, ScaledResolution res, float partialTicks) {
         if (++frameCounter >= 15) { // ~4 Hz (§4.7)
             frameCounter = 0;
             if (mc.thePlayer != null && mc.getNetHandler() != null) {
@@ -39,7 +39,7 @@ public final class PingModule extends HudModule {
                 }
             }
         }
-        panel(mc, baseX(res), baseY(res), getWidth(), getHeight());
-        text(mc, cached, baseX(res) + 4, baseY(res) + 3, 0xFFFFFFFF);
+        panel(mc, 0, 0, getWidth(), getHeight());
+        text(mc, cached, 4, 3, 0xFFFFFFFF);
     }
 }

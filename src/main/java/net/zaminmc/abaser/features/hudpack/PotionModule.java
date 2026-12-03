@@ -31,7 +31,7 @@ public final class PotionModule extends HudModule {
     }
 
     @Override
-    public void render(Minecraft mc, ScaledResolution res, float partialTicks) {
+    protected void renderBody(Minecraft mc, ScaledResolution res, float partialTicks) {
         lines.clear();
         if (mc.thePlayer != null) {
             for (Object o : mc.thePlayer.getActivePotionEffects()) {
@@ -45,16 +45,14 @@ public final class PotionModule extends HudModule {
                 lines.add(label + ": " + mmss);
             }
         }
-        int x = baseX(res);
-        int y = baseY(res);
-        panel(mc, x, y, getWidth(), getHeight());
+        panel(mc, 0, 0, getWidth(), getHeight());
         if (lines.isEmpty()) {
-            text(mc, "No effects", x + 4, y + 3, 0xFF9A9A9A);
+            text(mc, "No effects", 4, 3, 0xFF9A9A9A);
             return;
         }
-        int ty = y + 3;
+        int ty = 3;
         for (String line : lines) {
-            text(mc, line, x + 4, ty, 0xFFFFFFFF);
+            text(mc, line, 4, ty, 0xFFFFFFFF);
             ty += 10;
         }
     }

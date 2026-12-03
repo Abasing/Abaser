@@ -7,7 +7,6 @@ import net.zaminmc.abaser.core.debug.AspDebugger;
 import net.zaminmc.abaser.core.dispatch.ClientTickHub;
 import net.zaminmc.abaser.core.dispatch.ForgeEventHub;
 import net.zaminmc.abaser.core.dispatch.LifecycleManager;
-import net.zaminmc.abaser.core.hud.ActionBarHub;
 import net.zaminmc.abaser.core.hud.HudLayoutScreen;
 import net.zaminmc.abaser.core.hud.OverlayRenderer;
 import net.zaminmc.abaser.core.input.InputManager;
@@ -26,8 +25,10 @@ import net.zaminmc.abaser.features.guider.EventGuider;
 import net.zaminmc.abaser.features.guider.GuiderCommands;
 import net.zaminmc.abaser.features.heal.HealFeature;
 import net.zaminmc.abaser.features.hudpack.ArmorModule;
+import net.zaminmc.abaser.features.hudpack.CombatModule;
 import net.zaminmc.abaser.features.hudpack.CpsModule;
 import net.zaminmc.abaser.features.hudpack.FpsModule;
+import net.zaminmc.abaser.features.hudpack.HealModule;
 import net.zaminmc.abaser.features.hudpack.HudCommands;
 import net.zaminmc.abaser.features.hudpack.HudModule;
 import net.zaminmc.abaser.features.hudpack.KeystrokesModule;
@@ -89,7 +90,6 @@ public final class AbaserFeatures {
     private final EventGuider guiderFeature;
     private final UpdateChecker updateChecker;
     private final List<HudModule> hudModules;
-    private final ActionBarHub actionBar;
     private final RegionManager regions;
 
     public AbaserFeatures(Minecraft mc) {
@@ -180,6 +180,8 @@ public final class AbaserFeatures {
         hudModules.add(new PingModule());
         hudModules.add(new PotionModule());
         hudModules.add(new ArmorModule());
+        hudModules.add(new CombatModule());
+        hudModules.add(new HealModule());
 
         OverlayRenderer overlay = new OverlayRenderer(mc, hudModules);
         overlay.addLayer(guiderFeature);
@@ -187,8 +189,6 @@ public final class AbaserFeatures {
 
         updateChecker = new UpdateChecker();
         updateChecker.start();
-
-        actionBar = new ActionBarHub(mc, combatTracker, healFeature);
 
         // --- tick participants, fixed order ---
         tickHub.register(input::onTick);                 // 1. edge-detect all keys
@@ -217,7 +217,6 @@ public final class AbaserFeatures {
                 AimAssist.toggle();
             }
         });
-        tickHub.register(() -> actionBar.render(mc.thePlayer)); // 16. action bar last
 
         // --- event bus: one listener per event, features are routed ---
         MinecraftForge.EVENT_BUS.register(tickHub);
