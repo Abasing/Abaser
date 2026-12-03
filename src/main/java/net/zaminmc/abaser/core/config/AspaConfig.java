@@ -128,12 +128,15 @@ public final class AspaConfig {
         // -------- regions
         ConfigCache.regionRender = config.getBoolean("render", "regions", true,
                 "Region wireframes + waypoint beams for the current server.");
-        ConfigCache.regionColor = Integer.decode(config.getString("color", "regions", "0x66FFC744",
-                "Wireframe color for normal regions (ARGB hex)."));
-        ConfigCache.regionSpawnColor = Integer.decode(config.getString("spawnColor", "regions", "0x66FFAA00",
-                "Wireframe color for the spawn exclusion region."));
-        ConfigCache.regionDeathColor = Integer.decode(config.getString("deathColor", "regions", "0x88FF3B30",
-                "Beam color for the Last Death waypoint (red by default)."));
+        ConfigCache.regionColor = net.zaminmc.abaser.util.Colors.parseArgb(
+                config.getString("color", "regions", "0x66FFC744",
+                        "Wireframe color for normal regions (ARGB hex)."), 0x66FFC744);
+        ConfigCache.regionSpawnColor = net.zaminmc.abaser.util.Colors.parseArgb(
+                config.getString("spawnColor", "regions", "0x66FFAA00",
+                        "Wireframe color for the spawn exclusion region."), 0x66FFAA00);
+        ConfigCache.regionDeathColor = net.zaminmc.abaser.util.Colors.parseArgb(
+                config.getString("deathColor", "regions", "0x88FF3B30",
+                        "Beam color for the Last Death waypoint (red by default)."), 0x88FF3B30);
 
         // -------- targets
         ConfigCache.autoTargetEnabled = config.getBoolean("autoBounty", "targets", true,
@@ -152,8 +155,9 @@ public final class AspaConfig {
                 "Line width for boxes/tracers.", 0.5, 8.0).getDouble(1.5);
         ConfigCache.espColorMode = config.getString("colorMode", "esp", "auto",
                 "auto = color follows the player's health, custom = the fixed esp.color.");
-        ConfigCache.espColor = Integer.decode(config.getString("color", "esp", "0x90FF5555",
-                "Fixed ESP color (custom color mode), ARGB hex like 0x90FF5555."));
+        ConfigCache.espColor = net.zaminmc.abaser.util.Colors.parseArgb(
+                config.getString("color", "esp", "0x90FF5555",
+                        "Fixed ESP color (custom color mode), ARGB hex like 0x90FF5555."), 0x90FF5555);
         ConfigCache.espTracerOrigin = config.getString("tracerOrigin", "esp", "eye",
                 "eye = from your eye position, bottom = from the bottom-center of the screen.");
         ConfigCache.espShowHealthBar = config.getBoolean("infoHealthBar", "esp", true, "Bar under the info line, scaled by health.");

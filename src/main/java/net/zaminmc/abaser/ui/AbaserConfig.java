@@ -123,13 +123,10 @@ public class AbaserConfig extends Config {
         return bridge(new GetSetter<String>() {
             @Override public String get() { return String.format("0x%08X", get.get()); }
             @Override public void set(String value) {
-                try {
-                    int decoded = Integer.decode(value.trim());
-                    set.write(decoded);
-                    AspaConfig.setOverride(Abaser.configDir, key, String.format("0x%08X", decoded));
-                } catch (NumberFormatException ignored) {
-                    // keep the previous color; a typo must not reset the config
-                }
+                // unparsable input keeps the current color instead of resetting it
+                int decoded = net.zaminmc.abaser.util.Colors.parseArgb(value.trim(), get.get());
+                set.write(decoded);
+                AspaConfig.setOverride(Abaser.configDir, key, net.zaminmc.abaser.util.Colors.formatArgb(decoded));
             }
         });
     }
@@ -499,13 +496,10 @@ public class AbaserConfig extends Config {
         public Property<String> color = bridge(new GetSetter<String>() {
             @Override public String get() { return String.format("0x%08X", ConfigCache.espColor); }
             @Override public void set(String value) {
-                try {
-                    ConfigCache.espColor = Integer.decode(value.trim());
-                    AspaConfig.setOverride(Abaser.configDir, "esp.color",
-                            String.format("0x%08X", ConfigCache.espColor));
-                } catch (NumberFormatException ignored) {
-                    // keep the previous color; a typo must not reset the config
-                }
+                // unparsable input keeps the current color instead of resetting it
+                ConfigCache.espColor = net.zaminmc.abaser.util.Colors.parseArgb(value.trim(), ConfigCache.espColor);
+                AspaConfig.setOverride(Abaser.configDir, "esp.color",
+                        net.zaminmc.abaser.util.Colors.formatArgb(ConfigCache.espColor));
             }
         });
 
