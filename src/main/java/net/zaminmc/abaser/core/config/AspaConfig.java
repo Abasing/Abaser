@@ -115,6 +115,21 @@ public final class AspaConfig {
         ConfigCache.guiderArrivedBlocks = config.getInt("arrivedBlocks", "guider", 4, 1, 64,
                 "Distance (blocks) at or below which the label shows '(arrived)' instead of the arrow.");
 
+        // -------- player ESP
+        ConfigCache.espEnabled = config.getBoolean("enabled", "esp", false,
+                "Player ESP: 3D boxes, 2D outline, tracers and screen-space info for tracked players.");
+        ConfigCache.espDistance = config.getInt("distance", "esp", 64, 4, 512,
+                "Maximum ESP distance in blocks (the client only tracks players the server sends).");
+        ConfigCache.espBox3d = config.getBoolean("box3d", "esp", true, "Interpolated 3D bounding box.");
+        ConfigCache.espBox2d = config.getBoolean("box2d", "esp", false, "Projected 2D rectangle outline.");
+        ConfigCache.espTracers = config.getBoolean("tracers", "esp", false, "Lines from your eye position to players.");
+        ConfigCache.espThroughWalls = config.getBoolean("throughWalls", "esp", true, "Draw without depth testing.");
+        ConfigCache.espShowInfo = config.getBoolean("info", "esp", true, "Name/health/distance line above players.");
+        ConfigCache.espShowHealth = config.getBoolean("infoHealth", "esp", true, "Include health (server-synced value only).");
+        ConfigCache.espShowDistance = config.getBoolean("infoDistance", "esp", true, "Include distance.");
+        ConfigCache.espShowArmor = config.getBoolean("infoArmor", "esp", true, "Include armor points.");
+        ConfigCache.espShowHeld = config.getBoolean("infoHeld", "esp", true, "Include the held item.");
+
         // -------- HUD pack (§4.7)
         ConfigCache.hudEnabled = config.getBoolean("enabled", "hud", false,
                 "HUD pack (keystrokes, CPS, FPS, ping, potions, armor). Edit the layout with /abaser hud edit.");

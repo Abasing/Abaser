@@ -57,6 +57,19 @@ public final class ConfigCache {
     // HUD pack (§4.7)
     public static boolean hudEnabled = false;
 
+    // player ESP
+    public static boolean espEnabled = false;
+    public static int espDistance = 64;
+    public static boolean espBox3d = true;
+    public static boolean espBox2d = false;
+    public static boolean espTracers = false;
+    public static boolean espThroughWalls = true;
+    public static boolean espShowInfo = true;
+    public static boolean espShowHealth = true;
+    public static boolean espShowDistance = true;
+    public static boolean espShowArmor = true;
+    public static boolean espShowHeld = true;
+
     /** Per-module cache: enabled / anchor x / y / scale. */
     public static final class HudModuleCache {
         public boolean enabled = true;

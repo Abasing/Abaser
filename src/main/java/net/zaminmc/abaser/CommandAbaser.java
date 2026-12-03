@@ -45,6 +45,7 @@ public class CommandAbaser extends CommandBase {
         register(new LockSub());
         register(new SpawnSub());
         register(new PeaceSub());
+        register(new EspSub());
         register(new DebugSub());
         register(new ReloadSub());
         register(new ConfigSub());
@@ -166,6 +167,29 @@ public class CommandAbaser extends CommandBase {
             }
         } catch (Exception ignored) {}
         return namesOut;
+    }
+
+    /** /abaser esp on|off — the player ESP. */
+    private static final class EspSub extends SubCommand {
+        @Override public String name() { return "esp"; }
+        @Override public String usage() { return "esp [on|off] — toggle/force the player ESP"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            if (args.length >= 1) {
+                set(onOff(args[0]));
+            } else {
+                set(!ConfigCache.espEnabled);
+            }
+            msg(sender, "Player ESP " + (ConfigCache.espEnabled
+                    ? EnumChatFormatting.GREEN + "ON" : EnumChatFormatting.RED + "off"));
+        }
+        private static void set(boolean on) {
+            ConfigCache.espEnabled = on;
+            AspaConfig.setOverride(Abaser.configDir, "esp.enabled", String.valueOf(on));
+        }
+        @Override public List<String> tabComplete(ICommandSender s, String[] a) {
+            return a.length == 1 ? filterPrefix(Arrays.asList("on", "off"), a[0])
+                    : Collections.<String>emptyList();
+        }
     }
 
     // ---- the Abaser classic groups -------------------------------------------
