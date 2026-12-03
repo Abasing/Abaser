@@ -10,3 +10,4 @@ key.abaser.guider=Clear/restore guider waypoint
 key.abaser.quicktarget=Quick-add the crosshair target
 key.abaser.esp=Toggle the player ESP
 key.abaser.projectile=Toggle the trajectory prediction
+key.abaser.bowaim=Toggle the bow aim assist

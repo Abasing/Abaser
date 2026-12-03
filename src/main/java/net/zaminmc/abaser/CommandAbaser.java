@@ -41,6 +41,7 @@ public class CommandAbaser extends CommandBase {
     public CommandAbaser() {
         register(new PanelSub());
         register(new AimSub());
+        register(new BowAimSub());
         register(new ExceptSub());
         register(new LockSub());
         register(new SpawnSub());
@@ -210,6 +211,27 @@ public class CommandAbaser extends CommandBase {
         private static void set(boolean on) {
             ConfigCache.projEnabled = on;
             AspaConfig.setOverride(Abaser.configDir, "projectile.enabled", String.valueOf(on));
+        }
+        @Override public List<String> tabComplete(ICommandSender s, String[] a) {
+            return a.length == 1 ? filterPrefix(Arrays.asList("on", "off"), a[0])
+                    : Collections.<String>emptyList();
+        }
+    }
+
+    /** /abaser bowaim on|off — the bow mode of the aim engine. */
+    private static final class BowAimSub extends SubCommand {
+        @Override public String name() { return "bowaim"; }
+        @Override public String[] aliases() { return new String[]{"bow"}; }
+        @Override public String usage() { return "bowaim [on|off] — toggle/force the bow aim assist"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            if (args.length >= 1) {
+                AimAssist.cfg.bowEnabled = onOff(args[0]);
+            } else {
+                AimAssist.cfg.bowEnabled = !AimAssist.cfg.bowEnabled;
+            }
+            AimAssist.cfg.save();
+            msg(sender, "Bow aim assist " + (AimAssist.cfg.bowEnabled
+                    ? EnumChatFormatting.GREEN + "ON" : EnumChatFormatting.RED + "off"));
         }
         @Override public List<String> tabComplete(ICommandSender s, String[] a) {
             return a.length == 1 ? filterPrefix(Arrays.asList("on", "off"), a[0])

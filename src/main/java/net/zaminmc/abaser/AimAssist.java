@@ -199,12 +199,12 @@ public final class AimAssist {
     }
 
     /** Peace/team list + manual exceptions decide who is off-limits. */
-    private static boolean isExcepted(String name) {
+    public static boolean isExcepted(String name) {
         return PeaceList.contains(name) || cfg.hasException(name);
     }
 
     /** Lock-in mode: only the locked names may be targeted. */
-    private static boolean lockPass(String name) {
+    public static boolean lockPass(String name) {
         if (!cfg.lockActive()) return true;
         final String k = name.trim().toLowerCase(Locale.ROOT);
         for (String s : cfg.lockNames) if (s.toLowerCase(Locale.ROOT).equals(k)) return true;
@@ -212,7 +212,7 @@ public final class AimAssist {
     }
 
     /** Is the entity inside a per-axis cone of {@code halfFov} degrees? */
-    private boolean isInCone(EntityPlayer entity, float halfFov) {
+    public boolean isInCone(EntityPlayer entity, float halfFov) {
         final double dx = entity.posX - mc.thePlayer.posX;
         final double dz = entity.posZ - mc.thePlayer.posZ;
         final double dy = (entity.posY + entity.getEyeHeight())

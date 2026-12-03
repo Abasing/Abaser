@@ -64,6 +64,18 @@ public final class AimAssistConfig {
     public float spawnZ2 = -22.35F;
     public boolean spawnBlockAim = true;    // freeze the assist inside the box
 
+    // bow aim assist — projectile-aware, independent knobs where the
+    // behavior differs from the melee assist
+    public boolean bowEnabled = false;
+    public float bowMaxDistance = 40.0F;
+    public float bowFov = 45.0F;
+    public float bowStrength = 0.5F;
+    public float bowHorizontalStrength = 1.0F;
+    public float bowVerticalStrength = 1.0F;
+    public float bowSmoothFactor = 0.4F;
+    public boolean bowPrediction = true;     // aim at the interception point
+    public boolean bowRequireDraw = true;    // assist only while charging
+
     // exceptions + lock-in
     public List<String> manualExceptions = new ArrayList<String>();
     public boolean lockEnabled = false;
@@ -76,6 +88,12 @@ public final class AimAssistConfig {
     /** Keep every knob inside the panel's slider range. */
     public void clamp() {
         maxDistance = clampF(maxDistance, 1.0F, 10.0F);
+        bowMaxDistance = clampF(bowMaxDistance, 4.0F, 128.0F);
+        bowFov = clampF(bowFov, 10.0F, 180.0F);
+        bowStrength = clampF(bowStrength, 0.0F, 1.0F);
+        bowHorizontalStrength = clampF(bowHorizontalStrength, 0.0F, 2.0F);
+        bowVerticalStrength = clampF(bowVerticalStrength, 0.0F, 2.0F);
+        bowSmoothFactor = clampF(bowSmoothFactor, 0.05F, 1.0F);
         fov         = clampF(fov, 30.0F, 180.0F);
         strength    = clampF(strength, 0.0F, 1.0F);
         horizontalStrength = clampF(horizontalStrength, 0.0F, 2.0F);

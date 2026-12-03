@@ -22,6 +22,7 @@ import net.zaminmc.abaser.features.automations.ItemRule;
 import net.zaminmc.abaser.features.combat.CombatFeature;
 import net.zaminmc.abaser.features.combat.CombatTracker;
 import net.zaminmc.abaser.features.guider.EventGuider;
+import net.zaminmc.abaser.aim.BowAimAssist;
 import net.zaminmc.abaser.esp.EspRenderer;
 import net.zaminmc.abaser.projectile.ProjectilePredictor;
 import net.zaminmc.abaser.projectile.TrajectoryRenderer;
@@ -111,6 +112,7 @@ public final class AbaserFeatures {
     private final TargetFeature targetFeature;
     private final NotificationsModule notifications;
     private final EspRenderer espRenderer = new EspRenderer();
+    private final BowAimAssist bowAimAssist = new BowAimAssist();
     private final ProjectilePredictor projectilePredictor = new ProjectilePredictor();
     private final TrajectoryRenderer trajectoryRenderer = new TrajectoryRenderer(projectilePredictor);
 
@@ -212,6 +214,7 @@ public final class AbaserFeatures {
         input.registerAction("quickTarget", "key.abaser.quicktarget", Keyboard.KEY_NONE, Abaser.NAME);
         input.registerAction("esp", "key.abaser.esp", Keyboard.KEY_NONE, Abaser.NAME);
         input.registerAction("projectile", "key.abaser.projectile", Keyboard.KEY_NONE, Abaser.NAME);
+        input.registerAction("bowAim", "key.abaser.bowaim", Keyboard.KEY_NONE, Abaser.NAME);
 
         hudModules = new ArrayList<HudModule>();
         hudModules.add(new KeystrokesModule());
@@ -257,6 +260,7 @@ public final class AbaserFeatures {
         tickHub.register(lifecycle::onTick);             // 2. death/respawn/dimension/server detection
         tickHub.register(ClientTickHandler.linkParticipant()); // 3. clicker link + panel queue
         tickHub.register(AimAssist.instance().tickParticipant()); // 4. aim assist + spawn/ally flags
+        tickHub.register(bowAimAssist.tickParticipant()); // 4b. bow aim assist (same engine, projectile-aware)
         tickHub.register(combatFeature::onClientTick);   // 5. combat probes + engine + tracker decay
         tickHub.register(healFeature::onClientTick);     // 6. heal threshold + cooldown gate
         tickHub.register(repairFeature::onClientTick);   // 7. R edge -> schedule repair steps
@@ -278,6 +282,14 @@ public final class AbaserFeatures {
                         String.valueOf(ConfigCache.espEnabled));
                 ChatUtil.localMessage("\u00a7d[Abaser]\u00a77 Player ESP "
                         + (ConfigCache.espEnabled ? "\u00a7aON" : "\u00a7coff"));
+            }
+        });
+        tickHub.register(() -> {                         // 12.7b bow aim toggle key
+            if (input.consumePress("bowAim")) {
+                AimAssist.cfg.bowEnabled = !AimAssist.cfg.bowEnabled;
+                AimAssist.cfg.save();
+                ChatUtil.localMessage("\u00a7d[Abaser]\u00a77 Bow aim assist "
+                        + (AimAssist.cfg.bowEnabled ? "\u00a7aON" : "\u00a7coff"));
             }
         });
         tickHub.register(() -> {                         // 12.8 projectile toggle key
