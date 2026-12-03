@@ -38,11 +38,15 @@ import net.zaminmc.abaser.features.macros.MacroCommands;
 import net.zaminmc.abaser.features.macros.MacroFeature;
 import net.zaminmc.abaser.features.repair.RepairFeature;
 import net.zaminmc.abaser.util.ChatUtil;
+import net.zaminmc.abaser.regions.AbaserRegions;
 import net.zaminmc.abaser.regions.ClientContext;
 import net.zaminmc.abaser.regions.Region;
+import net.zaminmc.abaser.regions.RegionCommands;
+import net.zaminmc.abaser.regions.RegionSelection;
 import net.zaminmc.abaser.regions.RegionManager;
 import net.zaminmc.abaser.util.ItemMatchers;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraftforge.common.MinecraftForge;
 import org.lwjgl.input.Keyboard;
 
@@ -90,7 +94,7 @@ public final class AbaserFeatures {
     private final EventGuider guiderFeature;
     private final UpdateChecker updateChecker;
     private final List<HudModule> hudModules;
-    private final RegionManager regions;
+    private final AbaserRegions regions;
 
     public AbaserFeatures(Minecraft mc) {
         instance = this;
@@ -101,7 +105,6 @@ public final class AbaserFeatures {
         AspDebugger.setEnabled(ConfigCache.debug);
         macroStore = new MacroStore(Abaser.configDir);
         macroStore.load();
-        regions = new RegionManager(Abaser.configDir);
 
         // --- hubs ---
         lifecycle = new LifecycleManager(mc);
@@ -114,6 +117,9 @@ public final class AbaserFeatures {
         input.registerAction("repair", "key.abaser.repair", Keyboard.KEY_R, Abaser.NAME);
         input.registerAction("hudEdit", "key.abaser.hudedit", Keyboard.KEY_H, Abaser.NAME);
         input.registerAction("guider", "key.abaser.guider", Keyboard.KEY_NONE, Abaser.NAME);
+
+        regions = new AbaserRegions(Abaser.configDir);
+        lifecycle.registerLifecycleAware(regions);
 
         scheduler = new TickScheduler();
         lifecycle.registerLifecycleAware(scheduler);
@@ -185,6 +191,12 @@ public final class AbaserFeatures {
 
         OverlayRenderer overlay = new OverlayRenderer(mc, hudModules);
         overlay.addLayer(guiderFeature);
+        overlay.addLayer(new OverlayRenderer.Layer() {
+            @Override
+            public void renderOverlay(Minecraft mc, ScaledResolution res, float partialTicks) {
+                regions.renderer().renderOverlay(mc, res, partialTicks);
+            }
+        });
         MinecraftForge.EVENT_BUS.register(overlay);
 
         updateChecker = new UpdateChecker();
@@ -227,7 +239,7 @@ public final class AbaserFeatures {
         AspDebugger.log("INIT wired: participants=" + tickHub.participantCount() + " features=7 (incl. guider) + hud(6 modules) + updater");
     }
 
-    public RegionManager regions() { return regions; }
+    public AbaserRegions regions() { return regions; }
 
     public InputManager input() { return input; }
     public TickScheduler scheduler() { return scheduler; }
@@ -247,7 +259,7 @@ public final class AbaserFeatures {
      */
     private static boolean insideSpawn(Minecraft mc) {
         if (mc.thePlayer == null) return false;
-        Region spawn = instance.regions.spawnRegion(ClientContext.serverAddress(), ClientContext.dimension());
+        Region spawn = instance.regions.manager().spawnRegion(ClientContext.serverAddress(), ClientContext.dimension());
         if (spawn != null) {
             return spawn.contains(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
         }
@@ -262,6 +274,7 @@ public final class AbaserFeatures {
         subs.add(new HeldCommands(heldAutomation, Abaser.configDir));
         subs.add(new HudCommands(hudModules));
         subs.add(new GuiderCommands(guiderFeature));
+        subs.add(new RegionCommands(regions.manager(), regions.selection(), Abaser.configDir));
         return subs;
     }
 }

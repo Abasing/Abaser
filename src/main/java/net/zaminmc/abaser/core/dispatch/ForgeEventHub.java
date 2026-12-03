@@ -3,10 +3,12 @@ package net.zaminmc.abaser.core.dispatch;
 import net.zaminmc.abaser.core.debug.AspDebugger;
 import net.zaminmc.abaser.features.combat.CombatFeature;
 import net.zaminmc.abaser.features.guider.EventGuider;
+import net.zaminmc.abaser.regions.AbaserRegions;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
@@ -26,6 +28,7 @@ public final class ForgeEventHub {
     private CombatFeature combatFeature;
     private LifecycleManager lifecycle;
     private EventGuider guider;
+    private AbaserRegions regions;
 
     /** Late attachment: keeps the hub constructible without feature deps. */
     public void attach(CombatFeature combatFeature, LifecycleManager lifecycle) {
@@ -37,6 +40,23 @@ public final class ForgeEventHub {
     public void attachGuider(EventGuider guider) {
         this.guider = guider;
     }
+
+    /** Late attachment of the region feature: waypoint interaction + rendering. */
+    /** Late attachment of the region feature: waypoint interaction + rendering. */
+    public void attachRegions(AbaserRegions regions) {
+        this.regions = regions;
+    }
+
+    /** Extra world-space renderers (ESP, trajectory) run after the regions pass. */
+    public void attachWorldRenderer(WorldRenderer renderer) {
+        this.worldRenderer = renderer;
+    }
+
+    public interface WorldRenderer {
+        void renderWorld(float partialTicks);
+    }
+
+    private WorldRenderer worldRenderer;
 
     @SubscribeEvent
     public void onAttackEntity(AttackEntityEvent event) {
@@ -82,6 +102,20 @@ public final class ForgeEventHub {
     public void onRenderWorldLast(RenderWorldLastEvent event) {
         if (guider != null) {
             guider.onRenderWorldLast(event.partialTicks); // §4.10: waypoint beam
+        }
+        net.zaminmc.abaser.esp.EspProjection.capture(); // one projection snapshot per frame
+        if (regions != null) {
+            regions.renderer().renderWorld(event.partialTicks);
+        }
+        if (worldRenderer != null) {
+            worldRenderer.renderWorld(event.partialTicks);
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerInteract(PlayerInteractEvent event) {
+        if (regions != null) {
+            regions.onPlayerInteract(event);
         }
     }
 
