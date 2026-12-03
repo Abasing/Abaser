@@ -7,7 +7,7 @@ things and releases them together, automatically, on every push to `develop`:
 | Deliverable | What it is |
 |---|---|
 | **`Abaser-Clicker-<version>-win64.exe`** | The auto-clicker. Win32 + Dear ImGui + DirectX 9, one file, no runtimes, no install. |
-| `Abaser-1.8.8-<version>.jar` | Companion mod — **carries the exe inside**: drop it in `mods/` and the mod unpacks, starts and manages the clicker by itself (zero manual setup). Feeds it live game state (GUIs, bow, spawn box, ally under crosshair), closes it with the game, and carries the **aim assist** (client-side camera steering, players only, with peace-list / manual / lock-in exceptions). **It does not click.** |
+| `Abaser-1.8.9-<version>.jar` | **The unified Abaser client for Minecraft 1.8.9** — **carries the exe inside**: drop it in `mods/` and the mod unpacks, starts and manages the clicker by itself (zero manual setup). The jar is the whole install: melee + bow aim assist, player ESP, projectile trajectory prediction, the 7-second combat estimate, heal charge and repair macro, macros and automations, the event guider, regions and death waypoints, targets with automatic bounties, mogger announcements, a floating HUD with an editor and the full MoulConfig configuration screen. **The mod never clicks.** |
 
 ## Abaser Clicker (the exe)
 
@@ -203,22 +203,56 @@ is on. It runs purely client-side; the server only sees the resulting look
 angles. Switching worlds clears the parsed peace list — a new server's
 allies mean nothing on the next one.
 
-## The companion mod (the jar)
+## The unified client (the jar)
 
-The 1.8.8 Forge mod in this repository used to contain the auto-clicker.
-It doesn't anymore — the clicking lives in the exe, and the mod's jobs are
-the **mod link** above (start the exe with the server, feed it game state
-— GUIs, bow, spawn box, ally under crosshair — over stdin, stop it when
-the game closes), the **in-game panel** (Right Shift, or `/abaser panel`)
-so you can manage and configure the clicker without leaving the game, and
-the **aim assist** above — the one piece of Abaser that steers your camera
-from inside the mod, client-side. `/abaser` in chat explains the wiring.
+The Forge mod targets **Minecraft 1.8.9 + Forge 11.15.1.2318** (Java 8) and
+is the whole install. The clicking still lives in the exe; the mod owns
+everything else, client-side:
+
+- **Mod link** — starts the exe with the server, feeds it live game state
+  (GUIs, bow, spawn box, ally under crosshair) over stdin, stops it when
+  the game closes
+- **Aim assist** — the melee camera nudge (players only, peace list /
+  manual exceptions / lock-in, spawn gates) plus the **bow mode**: the
+  same exclusion framework, projectile-aware — target velocity estimated
+  from client observations, the real 1.8.9 arrow launch model, pitch
+  refined against the simulated trajectory
+- **Player ESP** — interpolated 3D boxes, optional 2D outline, tracers,
+  through-wall mode and screen-space info (name, server-synced health,
+  distance, armor, held item) projected from the actual render matrices
+- **Trajectory prediction** — live projectiles (arrows, snowballs, eggs,
+  pearls, splash potions, bobbers) and the local bow draw, simulated with
+  the byte-verified vanilla physics; presented as a client-side estimate
+- **Combat estimate** — the evidence engine: signals -> correlation
+  windows -> confidence -> a 7-second (140 ticks) estimate, spawn
+  exclusion included, surfaced as a floating HUD element
+- **Heal / repair / macros / automations** — the former ASPA feature set,
+  same behavior (F = heal, R = repair, scheduled steps, coordinate and
+  held-item automations, event guider)
+- **Regions** — two-corner selection (`/abaser region pos1` + `pos2` +
+  `define <name>`), gold waypoint beams, Shift + right-click navigation
+  through the server's own `/home`, and a red **Last Death** marker
+- **Targets** — the bounty list (`/abaser target add`): exactly one
+  `/bounty <name> 1` per server, and the **three-consecutive-deaths**
+  auto-target with the same immutable amount
+- **Moggers** — the announcement list: the server's confirmed
+  "You have killed <name>" triggers a configurable public chat message
+- **HUD** — floating elements (combat, heal, keystrokes, CPS, FPS, ping,
+  potions, armor, notifications) with one drag + scroll editor
+- **MoulConfig** — `/abaser` opens the full configuration screen (16
+  categories), including the clicker's live settings through the link
+
+Everything is configured in one place; every value persists
+(`aspa.cfg`, `abaser_aim.json`, `abaser_regions.json`, `abaser_targets.json`,
+`abaser_moggers.json`, `aspa_macros.json`) and every keybind is rebindable
+in Controls. The MoulConfig library is shaded under a relocated package so
+other mods bundling it cannot collide.
 
 ## Layout
 
 ```
 exe/            the standalone clicker (C++: Win32 + Dear ImGui + DX9)
-src/            the companion mod (Java: Forge 1.8.8) — the mod link
+src/            the unified client (Java: Forge 1.8.9) — link + features
 legacy/         the recovered classic clicker this descends from
                 (frozen reference: original source reconstruction + notes)
 .github/        the release pipeline
@@ -230,6 +264,10 @@ Both artifacts build in CI on every push to `develop`:
 
 - the **exe** cross-compiles with MinGW-w64 (`cmake -S exe -B build && cmake --build build`)
 - the **mod** builds with JDK 8 + Gradle 4.10.3 + ForgeGradle 2.1
+  (`./gradlew build`; the MoulConfig + kotlin-stdlib jars are fetched from
+  maven and shaded into the jar under a relocated package)
+- the **tests** run with `./gradlew test` — pure logic only (combat engine,
+  region store, kill/death parsing, trajectory physics, flood guards)
 
 Manual builds: see `exe/README.md` and the header of `build.gradle`.
 

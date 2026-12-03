@@ -46,6 +46,7 @@ public class CommandAbaser extends CommandBase {
         register(new LockSub());
         register(new SpawnSub());
         register(new PeaceSub());
+        register(new CombatSub());
         register(new EspSub());
         register(new ProjectileSub());
         register(new DebugSub());
@@ -169,6 +170,32 @@ public class CommandAbaser extends CommandBase {
             }
         } catch (Exception ignored) {}
         return namesOut;
+    }
+
+    /** /abaser combat status — the current estimate, for the keyboard lovers. */
+    private static final class CombatSub extends SubCommand {
+        @Override public String name() { return "combat"; }
+        @Override public String usage() { return "combat status — show the current combat estimate"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            AbaserFeatures features = AbaserFeatures.get();
+            if (args.length >= 1 && "status".equalsIgnoreCase(args[0]) && features != null) {
+                net.zaminmc.abaser.features.combat.CombatTracker tracker = features.combatTracker();
+                if (tracker.isInCombat()) {
+                    msg(sender, "In Combat: " + net.zaminmc.abaser.util.TickMath.ceilSecondsAtLeastOne(
+                            tracker.getRemainingTicks()) + "s remaining (best-effort estimate)");
+                } else if (features.combat().isEvidenceUncertain()) {
+                    msg(sender, "Out of Combat - recent evidence was unconfirmed");
+                } else {
+                    msg(sender, "Out of Combat");
+                }
+                return;
+            }
+            msg(sender, "usage: /abaser combat status");
+        }
+        @Override public List<String> tabComplete(ICommandSender s, String[] a) {
+            return a.length == 1 ? filterPrefix(Collections.singletonList("status"), a[0])
+                    : Collections.<String>emptyList();
+        }
     }
 
     /** /abaser esp on|off — the player ESP. */
