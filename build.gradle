@@ -148,11 +148,14 @@ task shadeAndRelocateJar {
             }
         }
 
+        // snapshot the file list first: classes are deleted/rewritten in place
+        def classFiles = []
+        work.eachFileRecurse { f -> if (f.isFile() && f.path.endsWith('.class')) classFiles << f }
+
         // per-class mapping: every relocated class gets an exact entry, so all
         // references (ours and theirs) resolve through SimpleRemapper
         def mapping = [:]
-        work.eachFileRecurse { f ->
-            if (!f.isFile() || !f.path.endsWith('.class')) return
+        classFiles.each { f ->
             def rel = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
             def internalName = rel.substring(0, rel.length() - '.class'.length())
             relocatedPackages.each { k, v ->
@@ -166,52 +169,68 @@ task shadeAndRelocateJar {
         def remapper = new org.objectweb.asm.commons.SimpleRemapper(mapping)
 
         // rewrite .class files (their own name + all references)
-        work.eachFileRecurse { f ->
-            if (!f.isFile() || !f.path.endsWith('.class')) return
-            def rel = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
-            def internalName = rel.substring(0, rel.length() - '.class'.length())
-            def node = new org.objectweb.asm.tree.ClassNode()
-            f.withInputStream { s -> new org.objectweb.asm.ClassReader(s).accept(node, 0) }
-            def writer = new org.objectweb.asm.ClassWriter(org.objectweb.asm.ClassWriter.COMPUTE_MAXS)
-            new org.objectweb.asm.commons.ClassRemapper(node, remapper).accept(writer)
-            def newName = mapping.containsKey(internalName) ? mapping.get(internalName) : internalName
-            if (newName != internalName) f.delete()
-            def outFile = new File(work, newName + '.class')
-            outFile.parentFile.mkdirs()
-            outFile.withOutputStream { it << writer.toByteArray() }
+        classFiles.each { f ->
+            try {
+                def rel = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
+                def internalName = rel.substring(0, rel.length() - '.class'.length())
+                // streaming remap (reader -> remapper -> writer) keeps the
+                // original frames intact — a ClassNode roundtrip drops them
+                def writer = new org.objectweb.asm.ClassWriter(0)
+                f.withInputStream { s ->
+                    new org.objectweb.asm.ClassReader(s).accept(
+                            new org.objectweb.asm.commons.ClassRemapper(writer, remapper), 0)
+                }
+                def newName = mapping.containsKey(internalName) ? mapping.get(internalName) : internalName
+                if (newName != internalName) f.delete()
+                def outFile = new File(work, newName + '.class')
+                outFile.parentFile.mkdirs()
+                outFile.withOutputStream { it << writer.toByteArray() }
+            } catch (Throwable ex) {
+                logger.warn("shade: could not relocate " + f.path + " (" + ex + ") — packed unchanged")
+            }
         }
 
         // service loader files: rewrite the implementation names + file names
-        work.eachFileRecurse { f ->
-            if (!f.isFile()) return
-            def rel = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
-            if (!rel.startsWith('META-INF/services/')) return
-            def svc = f.getText('UTF-8')
-            mapping.each { old, neu -> svc = svc.replace(old, neu) }
-            def newName = rel
-            mapping.each { old, neu ->
-                if (rel.startsWith('META-INF/services/' + old)) {
-                    newName = 'META-INF/services/' + neu + rel.substring(('META-INF/services/' + old).length())
+        def serviceFiles = []
+        work.eachFileRecurse { f -> if (f.isFile() && f.path.startsWith(work.path + '/META-INF/services/')) serviceFiles << f }
+        serviceFiles.each { f ->
+            try {
+                def rel = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
+                def svc = f.getText('UTF-8')
+                mapping.each { old, neu -> svc = svc.replace(old, neu) }
+                def newName = rel
+                mapping.each { old, neu ->
+                    if (rel.startsWith('META-INF/services/' + old)) {
+                        newName = 'META-INF/services/' + neu + rel.substring(('META-INF/services/' + old).length())
+                    }
                 }
+                if (newName != rel) f.delete()
+                def outFile = new File(work, newName)
+                outFile.parentFile.mkdirs()
+                outFile.setText(svc, 'UTF-8')
+            } catch (Throwable ex) {
+                logger.warn("shade: could not relocate service file " + f.path + " (" + ex + ")")
             }
-            if (newName != rel) f.delete()
-            def outFile = new File(work, newName)
-            outFile.parentFile.mkdirs()
-            outFile.setText(svc, 'UTF-8')
         }
 
         // kotlin compiler module files (compiler-only metadata): keep the
         // names in step with the relocated packages
-        work.eachFileRecurse { f ->
-            if (!f.isFile() || !f.path.endsWith('.kotlin_module')) return
-            def rel = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
-            def target = rel
-            mapping.each { old, neu ->
-                if (rel.startsWith('META-INF/' + old.replace('/', '.'))) {
-                    target = 'META-INF/' + neu.replace('/', '.') + rel.substring(('META-INF/' + old.replace('/', '.')).length())
+        def moduleFiles = []
+        work.eachFileRecurse { f -> if (f.isFile() && f.path.endsWith('.kotlin_module')) moduleFiles << f }
+        moduleFiles.each { f ->
+            try {
+                def rel = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
+                def target = rel
+                mapping.each { old, neu ->
+                    def dotted = old.replace('/', '.')
+                    if (rel.startsWith('META-INF/' + dotted)) {
+                        target = 'META-INF/' + neu.replace('/', '.') + rel.substring(('META-INF/' + dotted).length())
+                    }
                 }
+                if (target != rel) f.renameTo(new File(work, target))
+            } catch (Throwable ex) {
+                logger.warn("shade: could not rename " + f.path + " (" + ex + ")")
             }
-            if (target != rel) f.renameTo(new File(work, target))
         }
 
         // repack with the exe bundling intact (exe assets live in resources)
