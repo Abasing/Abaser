@@ -20,6 +20,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import net.zaminmc.abaser.core.dispatch.ClientTickHub;
 import net.minecraft.client.Minecraft;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -106,10 +107,19 @@ public class ClientTickHandler {
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
+        onTick();
+    }
+
+    /**
+     * The per-tick body, also driven by the unified tick hub (AbaserFeatures
+     * registers {@link #linkParticipant()}). Keybind handling lives in the
+     * input manager participants, not here.
+     */
+    public void onTick() {
         final Minecraft mc = Minecraft.getMinecraft();
         final boolean inWorld = mc.theWorld != null && mc.thePlayer != null;
 
-        // ---- 0a. a queued panel request (from /abaser panel) -----------------
+        // ---- 0a. a queued panel request (from /abaser panel or the keybind) --
         // opened here, one tick after the chat command ran, when GuiChat can
         // no longer null the screen underneath it
         if (panelOpenRequested) {
@@ -137,22 +147,6 @@ public class ClientTickHandler {
             }
         } else if (!LinkState.linkUp) {
             linkUpSinceMs = 0L;
-        }
-
-        // ---- 0. the panel keybind (Right Shift by default) --------------------
-        if (inWorld && ClientProxy.panelKey != null && ClientProxy.panelKey.isPressed()
-                && mc.currentScreen == null) {
-            mc.displayGuiScreen(new AbaserConfigGui());
-            return;
-        }
-
-        // ---- 0b. the aim assist toggle (G by default, rebindable) -------------
-        // G flips the mod's own camera-assist engine; like everything else in
-        // this class it never presses a button — it only flips a boolean that
-        // AimAssist's tick reads.
-        if (inWorld && ClientProxy.aimKey != null && ClientProxy.aimKey.isPressed()
-                && mc.currentScreen == null) {
-            AimAssist.toggle();
         }
 
         // ---- 1. the server just loaded: bring the clicker up in the tray ----
@@ -215,6 +209,19 @@ public class ClientTickHandler {
             ticksSinceSend = 0;
         }
     }
+
+    /** The clicker-link tick body as a tick-hub participant. */
+    public static ClientTickHub.TickParticipant linkParticipant() {
+        return new ClientTickHub.TickParticipant() {
+            @Override public void onClientTick() { instance().onTick(); }
+        };
+    }
+
+    private static ClientTickHandler instance() {
+        return INSTANCE;
+    }
+
+    private static final ClientTickHandler INSTANCE = new ClientTickHandler();
 
     /**
      * Start AbaserClicker.exe in managed tray mode. Never blocks the client

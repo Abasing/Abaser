@@ -1,5 +1,9 @@
 # Abaser -- keybinds (the clicking lives in the standalone exe;
-# the aim assist is the mod's own client-side camera nudge)
+# everything else is the mod's own client-side feature set)
 key.categories.abaser=Abaser
-key.abaser.panel=Open the Abaser panel
+key.abaser.panel=Open the Abaser configuration
 key.abaser.aimassist=Toggle the aim assist
+key.abaser.heal=Heal charge
+key.abaser.repair=Repair macro
+key.abaser.hudedit=HUD editor
+key.abaser.guider=Clear/restore guider waypoint

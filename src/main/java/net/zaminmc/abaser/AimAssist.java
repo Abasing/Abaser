@@ -9,8 +9,7 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.zaminmc.abaser.core.dispatch.ClientTickHub;
 
 /**
  * Abaser's aim assist — the one piece of Abaser that lives entirely inside
@@ -107,10 +106,15 @@ public final class AimAssist {
 
     // ---- the engine ----------------------------------------------------------
 
-    @SubscribeEvent
-    public void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+    /** The aim engine's tick body as a tick-hub participant. */
+    public ClientTickHub.TickParticipant tickParticipant() {
+        return new ClientTickHub.TickParticipant() {
+            @Override public void onClientTick() { onTick(); }
+        };
+    }
 
+    /** One engine tick: steering only, never a click. */
+    public void onTick() {
         if (mc.theWorld == null || mc.thePlayer == null) {
             if (lastWorld != null) { lastWorld = null; PeaceList.reset(); }
             target = null;

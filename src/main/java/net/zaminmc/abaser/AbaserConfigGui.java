@@ -11,6 +11,7 @@ import org.lwjgl.opengl.GL11;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.renderer.GlStateManager;
 
@@ -1276,10 +1277,17 @@ public class AbaserConfigGui extends GuiScreen {
         // while a text field is focused: RSHIFT is how users type capital
         // letters into the Friends tab, and the old check slammed the panel
         // shut on the first capital letter.
-        if (ClientProxy.panelKey != null && keyCode == ClientProxy.panelKey.getKeyCode()
+        KeyBinding panelBinding = panelBinding();
+        if (panelBinding != null && keyCode == panelBinding.getKeyCode()
                 && !anyFieldFocused()) {
             rememberTab(); close();
         }
+    }
+
+    /** The rebindable panel key from the shared input manager, or null. */
+    private static KeyBinding panelBinding() {
+        AbaserFeatures features = AbaserFeatures.get();
+        return features == null ? null : features.input().keybind("panel");
     }
 
     /** True while any text field on this screen has keyboard focus. */

@@ -13,3 +13,4 @@ exe/sim/sim
 out/
 run/
 src/main/resources/abaser/
+libs/

@@ -1,13 +1,13 @@
 // ============================================================================
-//  Abaser — companion mod shell (see README.md)
+//  Abaser — unified client mod (see README.md)
 // ----------------------------------------------------------------------------
-//  The auto-clicking lives in the standalone Abaser Clicker executable
-//  (exe/ in this repository); this Gradle project builds the slim companion
-//  mod that keeps the Abaser name loadable in-game.
+//  One jar, one target: Minecraft 1.8.9 + Forge 11.15.1.2318-1.8.9, Java 8.
+//  The jar carries the standalone Abaser Clicker exe inside (see exe/) and
+//  shades MoulConfig (LGPL-3.0, org.notenoughupdates:moulconfig:legacy) under
+//  a relocated package so other mods bundling the library cannot collide.
 //
-//  Toolchain: JDK 8 + Gradle (see gradle/wrapper/gradle-wrapper.properties),
-//  classic ForgeGradle 2.1 (the line Forge rebuilt in 2021 to keep 1.8.x
-//  modding alive after the maven migration).
+//  Toolchain: JDK 8 + Gradle 4.10.3, classic ForgeGradle 2.1 (the line Forge
+//  rebuilt in 2021 to keep 1.8.x modding alive after the maven migration).
 //
 //  NOTE: the version string below is stamped automatically by the release
 //  pipeline (.github/workflows/release.yml) — edit it only for manual
@@ -21,25 +21,221 @@ buildscript {
     }
     dependencies {
         classpath 'net.minecraftforge.gradle:ForgeGradle:2.1-SNAPSHOT'
+        classpath 'org.ow2.asm:asm:9.7'
+        classpath 'org.ow2.asm:asm-commons:9.7'
+        classpath 'org.ow2.asm:asm-tree:9.7'
     }
 }
 apply plugin: 'net.minecraftforge.gradle.forge'
 
-version = "2.1-dev.17"
+// ---------- Version: single source of truth = AbaserInfo.java ----------------
+def abaserInfoFile = file('src/main/java/net/zaminmc/abaser/AbaserInfo.java')
+def abaserInfoText = abaserInfoFile.getText('UTF-8')
+def versionMatch = abaserInfoText =~ /String\s+VERSION\s*=\s*"([^"]+)"/
+if (!versionMatch.find()) {
+    throw new GradleException("Cannot parse VERSION literal from ${abaserInfoFile}")
+}
+def sourceVersion = versionMatch.group(1)
+// base semver = component before the first '-' ("2.2.0-rc.0" -> "2.2.0")
+def baseSemver = { v -> v.toString().split('-')[0] }
+def requestedVersion = (project.findProperty('modVersion') ?: sourceVersion).toString()
+
+task checkVersionSync {
+    group = 'verification'
+    description = 'Verifies -PmodVersion matches the AbaserInfo.VERSION base semver.'
+    doLast {
+        def a = baseSemver(requestedVersion)
+        def b = baseSemver(sourceVersion)
+        if (a != b) {
+            throw new GradleException(
+                "Version mismatch: -PmodVersion='${requestedVersion}' (base '${a}') but " +
+                "AbaserInfo.VERSION='${sourceVersion}' (base '${b}'). " +
+                "Update the VERSION literal in AbaserInfo.java to '${a}' first — it is the single source of truth.")
+        }
+        logger.lifecycle("Abaser version sync OK: build='${requestedVersion}' source='${sourceVersion}'")
+    }
+}
+check.dependsOn checkVersionSync
+
+minecraft {
+    version = "1.8.9-11.15.1.2318-1.8.9"
+    runDir = "run"
+    // MCP stable_22 is the final stable mapping channel for 1.8.9.
+    mappings = "stable_22"
+    makeObfSourceJar = false
+}
+
+version = "${requestedVersion}"
 group = "net.zaminmc.abaser"
-archivesBaseName = "Abaser-1.8.8"
+archivesBaseName = "Abaser-1.8.9"
 
 sourceCompatibility = targetCompatibility = '1.8'
 compileJava {
     sourceCompatibility = targetCompatibility = '1.8'
 }
 
-minecraft {
-    version = "1.8.8-11.15.0.1655"
-    runDir = "run"
-    // MCP stable_20 is the final stable mapping channel for 1.8.8.
-    mappings = "stable_20"
+repositories {
+    maven { url = "https://maven.notenoughupdates.org/releases" }
+    mavenCentral()
 }
+
+configurations {
+    shade            // runtime libs bundled (relocated) into the release jar
+}
+
+dependencies {
+    // MoulConfig legacy — the 1.8.9-compatible implementation (LGPL-3.0).
+    // Dev compiles and runs against the MCP-named artifact; the release jar
+    // bundles the SRG artifact (relocated) so production's SRG runtime matches.
+    compileOnly files("libs/moulconfig-legacy-named.jar")
+    runtimeOnly files("libs/moulconfig-legacy-named.jar")
+    shade('org.notenoughupdates.moulconfig:legacy:4.8.0') { transitive = false }
+    // moulconfig is Kotlin: its stdlib ships alongside (relocated with it).
+    shade('org.jetbrains.kotlin:kotlin-stdlib:1.9.10') { transitive = false }
+
+    testCompile 'junit:junit:4.12'
+}
+
+// the -named moulconfig artifact has no maven coordinates; pin it into libs/
+def moulConfigNamed = file("libs/moulconfig-legacy-named.jar")
+task fetchMoulConfigNamed {
+    outputs.file moulConfigNamed
+    doLast {
+        if (!moulConfigNamed.isFile()) {
+            moulConfigNamed.parentFile.mkdirs()
+            def conn = "https://maven.notenoughupdates.org/releases/org/notenoughupdates/moulconfig/legacy/4.8.0/legacy-4.8.0-named.jar".toURL().openConnection()
+            conn.setRequestProperty("User-Agent", "gradle-abaser-build")
+            conn.setRequestProperty("Accept", "application/java-archive")
+            conn.inputStream.withStream { s -> moulConfigNamed.withOutputStream { it << s } }
+            logger.lifecycle("Fetched moulconfig legacy named jar (${moulConfigNamed.length()} bytes)")
+        }
+    }
+}
+tasks.compileJava.dependsOn fetchMoulConfigNamed
+
+// ---------- shading + relocation ---------------------------------------------
+// The shade configuration's jars are unpacked into the (reobfed) main jar,
+// then one ASM pass relocates every library class and every reference to it:
+//   io.github.notenoughupdates.moulconfig -> net.zaminmc.abaser.shade.moulconfig
+//   kotlin.*                              -> net.zaminmc.abaser.shade.kotlin
+// so other mods bundling either library (NEU shades moulconfig itself) cannot
+// collide with ours. The moulconfig dev-only resource tweaker is dropped; the
+// resource paths under assets/moulconfig stay put (textures, not classes).
+ext.relocatedPackages = [
+    'io/github/notenoughupdates/moulconfig': 'net/zaminmc/abaser/shade/moulconfig',
+    'kotlin'                               : 'net/zaminmc/abaser/shade/kotlin',
+]
+
+task shadeAndRelocateJar {
+    dependsOn reobfJar
+    doLast {
+        def jarFile = jar.archivePath
+        def work = new File(buildDir, 'shaded-work')
+        if (work.exists()) work.deleteDir()
+        work.mkdirs()
+        copy { from zipTree(jarFile); into work }
+        configurations.shade.each { lib ->
+            logger.lifecycle("Shading ${lib.name}")
+            copy {
+                from zipTree(lib)
+                into work
+                exclude 'META-INF/versions/**'
+                exclude 'META-INF/maven/**'
+                exclude 'META-INF/*.kotlin_module'   // renamed below for moulconfig's own
+                exclude 'module-info.class'
+                exclude 'io/github/notenoughupdates/moulconfig/tweaker/**'
+            }
+        }
+
+        // per-class mapping: every relocated class gets an exact entry, so all
+        // references (ours and theirs) resolve through SimpleRemapper
+        def mapping = [:]
+        work.eachFileRecurse { f ->
+            if (!f.isFile() || !f.path.endsWith('.class')) return
+            def rel = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
+            def internalName = rel.substring(0, rel.length() - '.class'.length())
+            relocatedPackages.each { k, v ->
+                if (internalName == k) {
+                    mapping.put(internalName, v)
+                } else if (internalName.startsWith(k + '/')) {
+                    mapping.put(internalName, v + internalName.substring(k.length()))
+                }
+            }
+        }
+        def remapper = new org.objectweb.asm.commons.SimpleRemapper(mapping)
+
+        // rewrite .class files (their own name + all references)
+        work.eachFileRecurse { f ->
+            if (!f.isFile() || !f.path.endsWith('.class')) return
+            def rel = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
+            def internalName = rel.substring(0, rel.length() - '.class'.length())
+            def node = new org.objectweb.asm.tree.ClassNode()
+            f.withInputStream { s -> new org.objectweb.asm.ClassReader(s).accept(node, 0) }
+            def writer = new org.objectweb.asm.ClassWriter(org.objectweb.asm.ClassWriter.COMPUTE_MAXS)
+            new org.objectweb.asm.commons.ClassRemapper(node, remapper).accept(writer)
+            def newName = mapping.containsKey(internalName) ? mapping.get(internalName) : internalName
+            if (newName != internalName) f.delete()
+            def outFile = new File(work, newName + '.class')
+            outFile.parentFile.mkdirs()
+            outFile.withOutputStream { it << writer.toByteArray() }
+        }
+
+        // service loader files: rewrite the implementation names + file names
+        work.eachFileRecurse { f ->
+            if (!f.isFile()) return
+            def rel = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
+            if (!rel.startsWith('META-INF/services/')) return
+            def svc = f.getText('UTF-8')
+            mapping.each { old, neu -> svc = svc.replace(old, neu) }
+            def newName = rel
+            mapping.each { old, neu ->
+                if (rel.startsWith('META-INF/services/' + old)) {
+                    newName = 'META-INF/services/' + neu + rel.substring(('META-INF/services/' + old).length())
+                }
+            }
+            if (newName != rel) f.delete()
+            def outFile = new File(work, newName)
+            outFile.parentFile.mkdirs()
+            outFile.setText(svc, 'UTF-8')
+        }
+
+        // kotlin compiler module files (compiler-only metadata): keep the
+        // names in step with the relocated packages
+        work.eachFileRecurse { f ->
+            if (!f.isFile() || !f.path.endsWith('.kotlin_module')) return
+            def rel = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
+            def target = rel
+            mapping.each { old, neu ->
+                if (rel.startsWith('META-INF/' + old.replace('/', '.'))) {
+                    target = 'META-INF/' + neu.replace('/', '.') + rel.substring(('META-INF/' + old.replace('/', '.')).length())
+                }
+            }
+            if (target != rel) f.renameTo(new File(work, target))
+        }
+
+        // repack with the exe bundling intact (exe assets live in resources)
+        def files = []
+        work.eachFileRecurse { f -> if (f.isFile()) files << f }
+        files.sort { work.toPath().relativize(it.toPath()).toString() }
+        def outStream = new java.util.jar.JarOutputStream(new FileOutputStream(jarFile))
+        files.each { f ->
+            def entryName = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
+            def entry = new java.util.jar.JarEntry(entryName)
+            entry.setTime(f.lastModified())
+            outStream.putNextEntry(entry)
+            f.withInputStream { s ->
+                def buf = new byte[8192]
+                int n
+                while ((n = s.read(buf)) > 0) outStream.write(buf, 0, n)
+            }
+            outStream.closeEntry()
+        }
+        outStream.close()
+        work.deleteDir()
+        logger.lifecycle("Shaded + relocated libraries into ${jarFile.name} (${jarFile.length()} bytes)")
+    }
+}
+build.dependsOn shadeAndRelocateJar
 
 processResources {
     // keep mcmod.info's version in sync with the build version

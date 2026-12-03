@@ -1,10 +1,17 @@
 package net.zaminmc.abaser;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 
+import net.zaminmc.abaser.core.command.SubCommand;
+import net.zaminmc.abaser.core.config.AspaConfig;
+import net.zaminmc.abaser.core.config.ConfigCache;
+import net.zaminmc.abaser.core.debug.AspDebugger;
 import net.minecraft.client.Minecraft;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
@@ -14,31 +21,47 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.EnumChatFormatting;
 
 /**
- * /abaser — how the pieces are wired, the in-game panel, and the aim
- * assist's exceptions.
+ * /abaser — the one unified command tree.
  *
- * The mod never clicks: the auto-clicker is the standalone Abaser Clicker
- * executable. The mod starts it when a server loads, feeds it live game
- * state (open GUIs, held item, spawn box, ally under crosshair), lets you
- * configure it from the in-game panel, and closes it when the game closes.
- * The aim assist is the mod's own client-side camera nudge.
+ * Running it without arguments opens the configuration screen. Everything
+ * else is a subcommand group; the ASPA-derived groups (macro, coords, held,
+ * hud, guider, debug, reload, config) arrive through the SubCommand
+ * framework from {@link AbaserFeatures}, the Abaser classics (panel, aim,
+ * except, lock, spawn, peace) live here. Newer groups (esp, projectile,
+ * region, mogger, target, combat) register the same way as they come online.
  *
- * Commands still exist for keyboard-lovers, but EVERYTHING they do is also
- * in the panel's tabs: Clicker (the exe), Aim (the assist), Friends
- * (exceptions + lock-in + peace list) and Spawn (the box + gates).
- *
- * Subcommands:
- *   /abaser panel                 open the in-game panel
- *   /abaser aim [on|off]          toggle/force the aim assist
- *   /abaser except add|remove NAME   manual exceptions (never targeted)
- *   /abaser except list|clear     view/clear the manual exceptions
- *   /abaser lock on|off|add|remove NAME / list|clear   lock-in mode
- *   /abaser spawn here [halfwidth]  set the spawn box around you
- *   /abaser spawn box X1 Y1 Z1 X2 Y2 Z2   exact corners
- *   /abaser spawn show            print the current box
- *   /abaser peace                 show the parsed peace/team list
+ * Feedback is local-only: the sender is the local player. Names are matched
+ * case-insensitively everywhere, and underscores survive (16-char MC names).
  */
 public class CommandAbaser extends CommandBase {
+
+    private final Map<String, SubCommand> subcommands = new LinkedHashMap<String, SubCommand>();
+    private final List<String> names = new ArrayList<String>();
+
+    public CommandAbaser() {
+        register(new PanelSub());
+        register(new AimSub());
+        register(new ExceptSub());
+        register(new LockSub());
+        register(new SpawnSub());
+        register(new PeaceSub());
+        register(new DebugSub());
+        register(new ReloadSub());
+        register(new ConfigSub());
+        if (AbaserFeatures.get() != null) {
+            for (SubCommand sub : AbaserFeatures.get().subCommands()) {
+                register(sub);
+            }
+        }
+    }
+
+    private void register(SubCommand sub) {
+        subcommands.put(sub.name().toLowerCase(Locale.ROOT), sub);
+        names.add(sub.name().toLowerCase(Locale.ROOT));
+        for (String alias : sub.aliases()) {
+            subcommands.put(alias.toLowerCase(Locale.ROOT), sub);
+        }
+    }
 
     @Override
     public String getCommandName() {
@@ -47,7 +70,7 @@ public class CommandAbaser extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/abaser [panel|aim|except|lock|spawn|peace]";
+        return "/abaser help";
     }
 
     @Override
@@ -61,259 +84,353 @@ public class CommandAbaser extends CommandBase {
     }
 
     @Override
-    public List<String> addTabCompletionOptions(ICommandSender sender, String[] args, BlockPos pos) {
-        if (args.length == 1) {
-            return getListOfStringsMatchingLastWord(args,
-                    "panel", "aim", "except", "lock", "spawn", "peace");
+    public void processCommand(ICommandSender sender, String[] args) {
+        if (args.length == 0) {
+            // open the configuration screen — but NOT displayGuiScreen
+            // directly: the chat screen nulls whatever a command opens the
+            // moment sendChatMessage returns, so the next client tick opens
+            // it for real
+            ClientTickHandler.panelOpenRequested = true;
+            return;
         }
-        if (args.length == 2) {
-            if (args[0].equalsIgnoreCase("except") || args[0].equalsIgnoreCase("lock")) {
-                final List<String> opts = new ArrayList<String>();
-                opts.add("add"); opts.add("remove"); opts.add("list"); opts.add("clear");
-                if (args[0].equalsIgnoreCase("lock")) { opts.add(0, "off"); opts.add(0, "on"); }
-                return getListOfStringsMatchingLastWord(args, opts);
-            }
-            if (args[0].equalsIgnoreCase("spawn")) {
-                return getListOfStringsMatchingLastWord(args, "here", "box", "show");
-            }
-            if (args[0].equalsIgnoreCase("aim")) {
-                return getListOfStringsMatchingLastWord(args, "on", "off");
-            }
+        String first = args[0].toLowerCase(Locale.ROOT);
+        if ("help".equals(first) || "?".equals(first)) {
+            help(sender);
+            return;
         }
-        // third arg: a name — suggest the players currently in the world
-        if (args.length == 3) {
-            final String sub = args[0].toLowerCase(Locale.ROOT);
-            final String act = args[1].toLowerCase(Locale.ROOT);
-            if ((sub.equals("except") || sub.equals("lock"))
-                    && (act.equals("add") || act.equals("remove"))) {
-                final List<String> names = new ArrayList<String>();
-                try {
-                    for (Object o : Minecraft.getMinecraft().theWorld.playerEntities) {
-                        if (o instanceof EntityPlayer) {
-                            names.add(((EntityPlayer) o).getName());
-                        }
-                    }
-                } catch (Exception ignored) {}
-                return getListOfStringsMatchingLastWord(args, names);
-            }
+        SubCommand sub = subcommands.get(first);
+        if (sub == null) {
+            send(sender, EnumChatFormatting.RED + "Unknown subcommand '" + args[0]
+                    + "'. Try " + EnumChatFormatting.GRAY + "/abaser help");
+            return;
         }
-        return null;
+        String[] rest = new String[args.length - 1];
+        System.arraycopy(args, 1, rest, 0, rest.length);
+        try {
+            sub.execute(sender, rest);
+        } catch (Exception ex) {
+            send(sender, EnumChatFormatting.RED + "Error running /abaser " + first + ": " + ex.getMessage());
+            AspDebugger.log("COMMAND ERROR /abaser " + first + ": " + ex);
+        }
     }
 
-    @Override
-    public void processCommand(ICommandSender sender, String[] args) {
-        if (args.length > 0) {
-            final String a = args[0].toLowerCase(Locale.ROOT);
-            if (a.equals("panel") || a.equals("gui") || a.equals("open") || a.equals("config")) {
-                // client command — but NOT displayGuiScreen directly: 1.8.8's
-                // GuiChat nulls the screen right after sendChatMessage
-                // returns, which used to close the panel the same frame.
-                // Queue it; the next client tick opens it for real.
-                ClientTickHandler.panelOpenRequested = true;
-                return;
-            }
-            if (a.equals("aim") || a.equals("aimassist")) {
-                // /abaser aim [on|off] — flips the mod's own camera assist
-                if (args.length > 1) {
-                    final String s = args[1].toLowerCase(Locale.ROOT);
-                    if (s.equals("on") || s.equals("true") || s.equals("1"))
-                        AimAssist.setEnabled(true, true);
-                    else if (s.equals("off") || s.equals("false") || s.equals("0"))
-                        AimAssist.setEnabled(false, true);
-                    else
-                        AimAssist.toggle();
-                } else {
-                    AimAssist.toggle();
-                }
-                return;
-            }
-            if (a.equals("except") || a.equals("exception") || a.equals("exceptions")) {
-                handleExcept(sender, args);
-                return;
-            }
-            if (a.equals("lock")) {
-                handleLock(sender, args);
-                return;
-            }
-            if (a.equals("spawn")) {
-                handleSpawn(sender, args);
-                return;
-            }
-            if (a.equals("peace") || a.equals("team")) {
-                handlePeace(sender);
-                return;
-            }
-        }
+    private void help(ICommandSender sender) {
         send(sender, EnumChatFormatting.LIGHT_PURPLE + "Abaser "
                 + EnumChatFormatting.GRAY + Abaser.VERSION);
         send(sender, EnumChatFormatting.GRAY + "The auto-clicker is the standalone "
                 + EnumChatFormatting.WHITE + "Abaser Clicker"
                 + EnumChatFormatting.GRAY + " exe - this mod starts it in your"
                 + " system tray when a world loads and closes it when the game closes.");
-        send(sender, EnumChatFormatting.GRAY + "Everything below is also in the panel's tabs"
-                + " (Clicker / Aim / Friends / Spawn):" + EnumChatFormatting.WHITE + " Right Shift"
-                + EnumChatFormatting.GRAY + " or " + EnumChatFormatting.WHITE + "/abaser panel"
-                + EnumChatFormatting.GRAY + ".");
-        send(sender, EnumChatFormatting.GRAY + "The aim assist is built into this mod (client-side):"
-                + " press " + EnumChatFormatting.WHITE + "G" + EnumChatFormatting.GRAY
-                + " or run " + EnumChatFormatting.WHITE + "/abaser aim"
-                + EnumChatFormatting.GRAY + "; tune it in the panel's Aim tab.");
-        send(sender, EnumChatFormatting.GRAY + "Exceptions (never targeted): add them in the"
-                + EnumChatFormatting.WHITE + " Friends tab" + EnumChatFormatting.GRAY + " or with "
-                + EnumChatFormatting.WHITE + "/abaser except add NAME" + EnumChatFormatting.GRAY + ";"
-                + " the peace list is parsed from the server's chat automatically");
-        send(sender, EnumChatFormatting.GRAY + "lock-in (only these targets): "
-                + EnumChatFormatting.WHITE + "/abaser lock on" + EnumChatFormatting.GRAY + " + "
-                + EnumChatFormatting.WHITE + "/abaser lock add NAME" + EnumChatFormatting.GRAY
-                + " - or the Friends tab.");
-        send(sender, EnumChatFormatting.GRAY + "Spawn gates: "
-                + EnumChatFormatting.WHITE + "/abaser spawn here"
-                + EnumChatFormatting.GRAY + " (or /abaser spawn box X1 Y1 Z1 X2 Y2 Z2)"
-                + " - or set the box in the Spawn tab. No clicks and no aim inside it.");
-        send(sender, EnumChatFormatting.GRAY + "The exe clicks only inside Minecraft:"
-                + " nothing is clicked while any menu is open, while you hold a bow,"
-                + " inside the spawn box or with an ally under the crosshair.");
+        send(sender, EnumChatFormatting.GRAY + "Run " + EnumChatFormatting.WHITE + "/abaser"
+                + EnumChatFormatting.GRAY + " without arguments to open the configuration screen.");
+        for (String name : names) {
+            SubCommand sub = subcommands.get(name);
+            send(sender, EnumChatFormatting.GRAY + " /abaser " + sub.usage());
+        }
     }
 
-    // ---- /abaser except -------------------------------------------------------
-
-    private void handleExcept(ICommandSender sender, String[] args) {
-        final AimAssistConfig cfg = AimAssist.cfg;
-        if (args.length >= 3 && args[1].equalsIgnoreCase("add")) {
-            final boolean ok = cfg.addException(args[2]);
-            msg(sender, ok ? "exception added: " + args[2]
-                           : args[2] + " is already excepted");
-            return;
-        }
-        if (args.length >= 3 && args[1].equalsIgnoreCase("remove")) {
-            final boolean ok = cfg.removeException(args[2]);
-            msg(sender, ok ? "exception removed: " + args[2]
-                           : args[2] + " was not on the list");
-            return;
-        }
-        if (args.length >= 2 && args[1].equalsIgnoreCase("clear")) {
-            cfg.clearExceptions();
-            msg(sender, "manual exceptions cleared");
-            return;
-        }
-        if (args.length >= 2 && args[1].equalsIgnoreCase("list")
-                || (args.length == 1 && sender != null)) {
-            final List<String> l = cfg.manualExceptions;
-            if (l.isEmpty()) { msg(sender, "no manual exceptions - everyone but the peace list is fair game"); return; }
-            msg(sender, "manual exceptions (" + l.size() + "): " + joinNames(l));
-            return;
-        }
-        msg(sender, "usage: /abaser except add|remove NAME - list|clear");
+    static void send(ICommandSender sender, String text) {
+        sender.addChatMessage(new ChatComponentText(text));
     }
 
-    // ---- /abaser lock ---------------------------------------------------------
-
-    private void handleLock(ICommandSender sender, String[] args) {
-        final AimAssistConfig cfg = AimAssist.cfg;
-        if (args.length >= 2) {
-            final String s = args[1].toLowerCase(Locale.ROOT);
-            if (s.equals("on")) {
-                cfg.lockEnabled = true; cfg.save();
-                msg(sender, "lock-in ON - only the locked names are targeted ("
-                        + cfg.lockNames.size() + " set)");
-                return;
-            }
-            if (s.equals("off")) {
-                cfg.lockEnabled = false; cfg.save();
-                msg(sender, "lock-in OFF");
-                return;
-            }
-            if (s.equals("clear")) {
-                cfg.clearLock();
-                msg(sender, "lock list cleared");
-                return;
-            }
-            if (args.length >= 3 && s.equals("add")) {
-                final boolean ok = cfg.addLock(args[2]);
-                msg(sender, ok ? "locked: " + args[2] + " (" + cfg.lockNames.size() + " in list)"
-                               : args[2] + " is already locked");
-                return;
-            }
-            if (args.length >= 3 && s.equals("remove")) {
-                final boolean ok = cfg.removeLock(args[2]);
-                msg(sender, ok ? "unlocked: " + args[2] : args[2] + " was not locked");
-                return;
-            }
-            if (s.equals("list")) {
-                if (cfg.lockNames.isEmpty()) { msg(sender, "lock list is empty"); return; }
-                msg(sender, "locked targets (" + cfg.lockNames.size() + "): " + joinNames(cfg.lockNames)
-                        + (cfg.lockEnabled ? "" : " - lock is OFF"));
-                return;
-            }
-        }
-        msg(sender, "usage: /abaser lock on|off - add|remove NAME - list|clear");
+    /** Public helper for SubCommand implementations. */
+    public static void sendMessage(ICommandSender sender, String text) {
+        send(sender, text);
     }
 
-    // ---- /abaser spawn --------------------------------------------------------
+    /** Case-insensitive on/off with a helpful error. */
+    static boolean onOff(String value) {
+        String t = value.toLowerCase(Locale.ROOT);
+        if ("on".equals(t) || "true".equals(t) || "1".equals(t)) return true;
+        if ("off".equals(t) || "false".equals(t) || "0".equals(t)) return false;
+        throw new IllegalArgumentException("expected on|off, got '" + value + "'");
+    }
 
-    private void handleSpawn(ICommandSender sender, String[] args) {
-        final AimAssistConfig cfg = AimAssist.cfg;
-        final Minecraft mc = Minecraft.getMinecraft();
-        if (args.length >= 2 && args[1].equalsIgnoreCase("here")) {
-            // box around the player: halfwidth blocks in X/Z, feet..feet+2 in Y
-            float hw = 24.0F;
-            if (args.length >= 3) {
-                try { hw = Math.max(2.0F, Float.parseFloat(args[2])); }
-                catch (NumberFormatException e) { msg(sender, "bad halfwidth: " + args[2]); return; }
+    private static List<String> filterPrefix(List<String> options, String prefix) {
+        List<String> out = new ArrayList<String>();
+        for (String o : options) {
+            if (o.toLowerCase(Locale.ROOT).startsWith(prefix.toLowerCase(Locale.ROOT))) {
+                out.add(o);
             }
-            final double x = mc.thePlayer.posX, y = mc.thePlayer.posY, z = mc.thePlayer.posZ;
-            cfg.spawnX1 = (float) (x - hw); cfg.spawnY1 = (float) y; cfg.spawnZ1 = (float) (z - hw);
-            cfg.spawnX2 = (float) (x + hw); cfg.spawnY2 = (float) (y + 2); cfg.spawnZ2 = (float) (z + hw);
-            cfg.save();
-            msg(sender, String.format(Locale.ROOT,
-                    "spawn box set around you (halfwidth %.0f): X %.1f..%.1f  Y %.1f..%.1f  Z %.1f..%.1f",
-                    hw, cfg.spawnX1, cfg.spawnX2, cfg.spawnY1, cfg.spawnY2, cfg.spawnZ1, cfg.spawnZ2));
-            return;
         }
-        if (args.length >= 8 && args[1].equalsIgnoreCase("box")) {
-            try {
-                cfg.spawnX1 = Float.parseFloat(args[2]);
-                cfg.spawnY1 = Float.parseFloat(args[3]);
-                cfg.spawnZ1 = Float.parseFloat(args[4]);
-                cfg.spawnX2 = Float.parseFloat(args[5]);
-                cfg.spawnY2 = Float.parseFloat(args[6]);
-                cfg.spawnZ2 = Float.parseFloat(args[7]);
-            } catch (NumberFormatException e) {
-                msg(sender, "usage: /abaser spawn box X1 Y1 Z1 X2 Y2 Z2");
+        return out;
+    }
+
+    static List<String> playerNames() {
+        List<String> namesOut = new ArrayList<String>();
+        try {
+            for (Object o : Minecraft.getMinecraft().theWorld.playerEntities) {
+                if (o instanceof EntityPlayer) {
+                    namesOut.add(((EntityPlayer) o).getName());
+                }
+            }
+        } catch (Exception ignored) {}
+        return namesOut;
+    }
+
+    // ---- the Abaser classic groups -------------------------------------------
+
+    /** /abaser panel — compatibility alias for opening the config screen. */
+    private static final class PanelSub extends SubCommand {
+        @Override public String name() { return "panel"; }
+        @Override public String[] aliases() { return new String[]{"gui", "open", "configgui"}; }
+        @Override public String usage() { return "panel — open the configuration screen"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            ClientTickHandler.panelOpenRequested = true;
+        }
+    }
+
+    /** /abaser aim [on|off] — flips the camera assist. */
+    private static final class AimSub extends SubCommand {
+        @Override public String name() { return "aim"; }
+        @Override public String[] aliases() { return new String[]{"aimassist"}; }
+        @Override public String usage() { return "aim [on|off] — toggle/force the aim assist"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            if (args.length > 1) {
+                AimAssist.setEnabled(onOff(args[1]), true);
+            } else if (args.length == 1) {
+                AimAssist.setEnabled(onOff(args[0]), true);
+            } else {
+                AimAssist.toggle();
+            }
+        }
+        @Override public List<String> tabComplete(ICommandSender s, String[] a) {
+            return a.length == 1 ? filterPrefix(Arrays.asList("on", "off"), a[0])
+                    : Collections.<String>emptyList();
+        }
+    }
+
+    /** /abaser except — manual exceptions (never targeted). */
+    private static final class ExceptSub extends SubCommand {
+        @Override public String name() { return "except"; }
+        @Override public String[] aliases() { return new String[]{"exception", "exceptions"}; }
+        @Override public String usage() { return "except add|remove NAME — list|clear"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            final AimAssistConfig cfg = AimAssist.cfg;
+            if (args.length >= 2 && "add".equalsIgnoreCase(args[0])) {
+                if (args.length >= 3) {
+                    boolean ok = cfg.addException(args[2]);
+                    msg(sender, ok ? "exception added: " + args[2] : args[2] + " is already excepted");
+                    return;
+                }
+                msg(sender, "usage: /abaser except add NAME");
                 return;
             }
-            cfg.save();
-            msg(sender, "spawn box corners set - gates use the exact 3D box");
-            return;
+            if (args.length >= 2 && "remove".equalsIgnoreCase(args[0])) {
+                if (args.length >= 3) {
+                    boolean ok = cfg.removeException(args[2]);
+                    msg(sender, ok ? "exception removed: " + args[2] : args[2] + " was not on the list");
+                    return;
+                }
+                msg(sender, "usage: /abaser except remove NAME");
+                return;
+            }
+            if (args.length >= 1 && "clear".equalsIgnoreCase(args[0])) {
+                cfg.clearExceptions();
+                msg(sender, "manual exceptions cleared");
+                return;
+            }
+            if (args.length == 0 || "list".equalsIgnoreCase(args[0])) {
+                List<String> l = cfg.manualExceptions;
+                if (l.isEmpty()) { msg(sender, "no manual exceptions - everyone but the peace list is fair game"); return; }
+                msg(sender, "manual exceptions (" + l.size() + "): " + joinNames(l));
+                return;
+            }
+            msg(sender, "usage: /abaser except add|remove NAME - list|clear");
         }
-        if (args.length >= 2 && args[1].equalsIgnoreCase("show")) {
-            showSpawn(sender, cfg);
-            return;
+        @Override public List<String> tabComplete(ICommandSender s, String[] a) {
+            if (a.length == 1) {
+                return filterPrefix(Arrays.asList("add", "remove", "list", "clear"), a[0]);
+            }
+            if (a.length == 2 && ("add".equalsIgnoreCase(a[0]) || "remove".equalsIgnoreCase(a[0]))) {
+                return filterPrefix(playerNames(), a[1]);
+            }
+            return Collections.emptyList();
         }
-        msg(sender, "usage: /abaser spawn here [halfwidth] - box X1 Y1 Z1 X2 Y2 Z2 - show");
     }
 
-    private void showSpawn(ICommandSender sender, AimAssistConfig cfg) {
-        msg(sender, String.format(Locale.ROOT,
-                "spawn box: (%.2f %.2f %.2f) .. (%.2f %.2f %.2f) - aim gate %s, click gate %s, you are %s",
-                cfg.spawnX1, cfg.spawnY1, cfg.spawnZ1, cfg.spawnX2, cfg.spawnY2, cfg.spawnZ2,
-                cfg.spawnBlockAim ? "ON" : "off",
-                "(exe spawn_gate)",
-                cfg.insideSpawn(Minecraft.getMinecraft().thePlayer.posX,
-                                Minecraft.getMinecraft().thePlayer.posY,
-                                Minecraft.getMinecraft().thePlayer.posZ) ? "INSIDE" : "outside"));
+    /** /abaser lock — lock-in mode (only these targets). */
+    private static final class LockSub extends SubCommand {
+        @Override public String name() { return "lock"; }
+        @Override public String usage() { return "lock on|off — add|remove NAME — list|clear"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            final AimAssistConfig cfg = AimAssist.cfg;
+            if (args.length >= 1) {
+                String s = args[0].toLowerCase(Locale.ROOT);
+                if ("on".equals(s)) {
+                    cfg.lockEnabled = true; cfg.save();
+                    msg(sender, "lock-in ON - only the locked names are targeted ("
+                            + cfg.lockNames.size() + " set)");
+                    return;
+                }
+                if ("off".equals(s)) {
+                    cfg.lockEnabled = false; cfg.save();
+                    msg(sender, "lock-in OFF");
+                    return;
+                }
+                if ("clear".equals(s)) {
+                    cfg.clearLock();
+                    msg(sender, "lock list cleared");
+                    return;
+                }
+                if (args.length >= 2 && "add".equals(s)) {
+                    boolean ok = cfg.addLock(args[1]);
+                    msg(sender, ok ? "locked: " + args[1] + " (" + cfg.lockNames.size() + " in list)"
+                                   : args[1] + " is already locked");
+                    return;
+                }
+                if (args.length >= 2 && "remove".equals(s)) {
+                    boolean ok = cfg.removeLock(args[1]);
+                    msg(sender, ok ? "unlocked: " + args[1] : args[1] + " was not locked");
+                    return;
+                }
+                if ("list".equals(s)) {
+                    if (cfg.lockNames.isEmpty()) { msg(sender, "lock list is empty"); return; }
+                    msg(sender, "locked targets (" + cfg.lockNames.size() + "): " + joinNames(cfg.lockNames)
+                            + (cfg.lockEnabled ? "" : " - lock is OFF"));
+                    return;
+                }
+            }
+            msg(sender, "usage: /abaser lock on|off - add|remove NAME - list|clear");
+        }
+        @Override public List<String> tabComplete(ICommandSender s, String[] a) {
+            if (a.length == 1) {
+                return filterPrefix(Arrays.asList("on", "off", "add", "remove", "list", "clear"), a[0]);
+            }
+            if (a.length == 2 && ("add".equalsIgnoreCase(a[0]) || "remove".equalsIgnoreCase(a[0]))) {
+                return filterPrefix(playerNames(), a[1]);
+            }
+            return Collections.emptyList();
+        }
     }
 
-    // ---- /abaser peace --------------------------------------------------------
-
-    private void handlePeace(ICommandSender sender) {
-        final Set<String> names = PeaceList.snapshot();
-        if (names.isEmpty()) {
-            msg(sender, "peace list is empty - it fills when the server prints"
-                    + " \"You have peace with N player(s)\"");
-            return;
+    /** /abaser spawn — the exact 3D spawn box the gates measure. */
+    private static final class SpawnSub extends SubCommand {
+        @Override public String name() { return "spawn"; }
+        @Override public String usage() { return "spawn here [halfwidth] — box X1 Y1 Z1 X2 Y2 Z2 — show"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            final AimAssistConfig cfg = AimAssist.cfg;
+            final Minecraft mc = Minecraft.getMinecraft();
+            if (args.length >= 1 && "here".equalsIgnoreCase(args[0])) {
+                float hw = 24.0F;
+                if (args.length >= 2) {
+                    try { hw = Math.max(2.0F, Float.parseFloat(args[1])); }
+                    catch (NumberFormatException e) { msg(sender, "bad halfwidth: " + args[1]); return; }
+                }
+                final double x = mc.thePlayer.posX, y = mc.thePlayer.posY, z = mc.thePlayer.posZ;
+                cfg.spawnX1 = (float) (x - hw); cfg.spawnY1 = (float) y; cfg.spawnZ1 = (float) (z - hw);
+                cfg.spawnX2 = (float) (x + hw); cfg.spawnY2 = (float) (y + 2); cfg.spawnZ2 = (float) (z + hw);
+                cfg.save();
+                msg(sender, String.format(Locale.ROOT,
+                        "spawn box set around you (halfwidth %.0f): X %.1f..%.1f  Y %.1f..%.1f  Z %.1f..%.1f",
+                        hw, cfg.spawnX1, cfg.spawnX2, cfg.spawnY1, cfg.spawnY2, cfg.spawnZ1, cfg.spawnZ2));
+                return;
+            }
+            if (args.length >= 7 && "box".equalsIgnoreCase(args[0])) {
+                try {
+                    cfg.spawnX1 = Float.parseFloat(args[1]);
+                    cfg.spawnY1 = Float.parseFloat(args[2]);
+                    cfg.spawnZ1 = Float.parseFloat(args[3]);
+                    cfg.spawnX2 = Float.parseFloat(args[4]);
+                    cfg.spawnY2 = Float.parseFloat(args[5]);
+                    cfg.spawnZ2 = Float.parseFloat(args[6]);
+                } catch (NumberFormatException e) {
+                    msg(sender, "usage: /abaser spawn box X1 Y1 Z1 X2 Y2 Z2");
+                    return;
+                }
+                cfg.save();
+                msg(sender, "spawn box corners set - gates use the exact 3D box");
+                return;
+            }
+            if (args.length >= 1 && "show".equalsIgnoreCase(args[0])) {
+                msg(sender, String.format(Locale.ROOT,
+                        "spawn box: (%.2f %.2f %.2f) .. (%.2f %.2f %.2f) - aim gate %s, click gate %s, you are %s",
+                        cfg.spawnX1, cfg.spawnY1, cfg.spawnZ1, cfg.spawnX2, cfg.spawnY2, cfg.spawnZ2,
+                        cfg.spawnBlockAim ? "ON" : "off",
+                        "(exe spawn_gate)",
+                        cfg.insideSpawn(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ) ? "INSIDE" : "outside"));
+                return;
+            }
+            msg(sender, "usage: /abaser spawn here [halfwidth] - box X1 Y1 Z1 X2 Y2 Z2 - show");
         }
-        msg(sender, "peace list (" + names.size() + "): " + joinNames(new ArrayList<String>(names)));
+        @Override public List<String> tabComplete(ICommandSender s, String[] a) {
+            return a.length == 1 ? filterPrefix(Arrays.asList("here", "box", "show"), a[0])
+                    : Collections.emptyList();
+        }
+    }
+
+    /** /abaser peace — the parsed peace/team list (read-only). */
+    private static final class PeaceSub extends SubCommand {
+        @Override public String name() { return "peace"; }
+        @Override public String[] aliases() { return new String[]{"team"}; }
+        @Override public String usage() { return "peace — show the parsed peace/team list"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            java.util.Set<String> namesSet = PeaceList.snapshot();
+            if (namesSet.isEmpty()) {
+                msg(sender, "peace list is empty - it fills when the server prints"
+                        + " \"You have peace with N player(s)\"");
+                return;
+            }
+            msg(sender, "peace list (" + namesSet.size() + "): "
+                    + joinNames(new ArrayList<String>(namesSet)));
+        }
+    }
+
+    /** /abaser debug on|off — toggles the diagnostic logging. */
+    private static final class DebugSub extends SubCommand {
+        @Override public String name() { return "debug"; }
+        @Override public String usage() { return "debug on|off — toggle debug logging"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            if (args.length != 1) {
+                msg(sender, "Usage: /abaser debug on|off");
+                return;
+            }
+            boolean value = onOff(args[0]);
+            AspDebugger.setEnabled(value);
+            ConfigCache.debug = value;
+            msg(sender, "Debug logging " + (value ? EnumChatFormatting.GREEN + "ON" : EnumChatFormatting.RED + "off"));
+        }
+        @Override public List<String> tabComplete(ICommandSender s, String[] a) {
+            return a.length == 1 ? filterPrefix(Arrays.asList("on", "off"), a[0])
+                    : Collections.<String>emptyList();
+        }
+    }
+
+    /** /abaser reload — re-read config/abaser.cfg. */
+    private static final class ReloadSub extends SubCommand {
+        @Override public String name() { return "reload"; }
+        @Override public String usage() { return "reload — re-read config/abaser.cfg"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            AspaConfig.load(Abaser.configDir);
+            AspDebugger.setEnabled(ConfigCache.debug);
+            msg(sender, "Config reloaded (snapshot refreshed).");
+        }
+    }
+
+    /** /abaser config set <category.key> <value> — one typed override. */
+    private static final class ConfigSub extends SubCommand {
+        @Override public String name() { return "config"; }
+        @Override public String usage() { return "config set <category.key> <value>"; }
+        @Override public void execute(ICommandSender sender, String[] args) {
+            if (args.length >= 3 && "set".equalsIgnoreCase(args[0])) {
+                StringBuilder value = new StringBuilder();
+                for (int i = 2; i < args.length; i++) {
+                    if (i > 2) value.append(' ');
+                    value.append(args[i]);
+                }
+                String error = AspaConfig.setOverride(Abaser.configDir, args[1], value.toString());
+                if (error == null) {
+                    msg(sender, EnumChatFormatting.GREEN + "Set " + args[1] + " = " + value
+                            + EnumChatFormatting.GRAY + " (saved + re-cached)");
+                } else {
+                    msg(sender, EnumChatFormatting.RED + error);
+                }
+                return;
+            }
+            msg(sender, "Usage: /abaser config set <category.key> <value>");
+            msg(sender, EnumChatFormatting.DARK_GRAY
+                    + "Keys: general.debug, update.check, combat.*, heal.*, repair.*, coord.*, guider.*");
+        }
     }
 
     // ---- helpers ---------------------------------------------------------------
@@ -327,12 +444,24 @@ public class CommandAbaser extends CommandBase {
         return sb.toString();
     }
 
-    private void msg(ICommandSender sender, String text) {
+    private static void msg(ICommandSender sender, String text) {
         send(sender, EnumChatFormatting.LIGHT_PURPLE + "[Abaser] "
                 + EnumChatFormatting.GRAY + text);
     }
 
-    private static void send(ICommandSender sender, String text) {
-        sender.addChatMessage(new ChatComponentText(text));
+    @Override
+    public List<String> addTabCompletionOptions(ICommandSender sender, String[] args, BlockPos pos) {
+        if (args.length == 1) {
+            List<String> options = new ArrayList<String>(names);
+            options.add("help");
+            return filterPrefix(options, args[0]);
+        }
+        SubCommand sub = subcommands.get(args[0].toLowerCase(Locale.ROOT));
+        if (sub != null) {
+            String[] rest = new String[args.length - 1];
+            System.arraycopy(args, 1, rest, 0, rest.length);
+            return sub.tabComplete(sender, rest);
+        }
+        return null;
     }
 }

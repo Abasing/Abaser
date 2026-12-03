@@ -2,7 +2,7 @@
 {
   "modid": "abaser",
   "name": "Abaser",
-  "description": "Companion mod for the standalone Abaser Clicker executable. The mod starts the exe in your system tray when a world loads, feeds it live game state (open GUIs, held item) so it holds its clicks in menus and while a bow is drawn, opens a small in-game panel (Right Shift) that edits the exe's settings through the link, and stops it when the game closes. It also carries the aim assist: a client-side camera nudge aimed at players only — with a parsed peace/team list, manual exceptions, a lock-in mode, and spawn-box gates — tuned from the panel's Aim Assist tab. It steers your view only and never clicks.",
+  "description": "The unified Abaser client for Minecraft 1.8.9. The mod carries the standalone Abaser Clicker exe inside: it starts the exe in your system tray when a world loads, feeds it live game state (open GUIs, held item, spawn box, ally under crosshair) and stops it with the game. Everything else is the mod's own client-side feature set: melee and bow aim assist, player ESP, projectile trajectory prediction, a 7-second combat estimate with spawn exclusion, heal charge and repair macro, macros and coordinate/held-item automations, the event guider, regions and death waypoints, targets with automatic bounties, mogger kill announcements, a floating HUD with an editor and a full MoulConfig configuration screen. The mod steers your view and sends chat commands through the normal client path only — it never clicks.",
   "version": "${version}",
   "mcversion": "${mcversion}",
   "authorList": ["Abasing"],

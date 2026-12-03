@@ -7,28 +7,37 @@ import net.minecraftforge.fml.common.SidedProxy;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 
+import java.io.File;
+
 /**
- * Abaser -- companion mod for Minecraft 1.8.8.
+ * Abaser -- the unified client mod for Minecraft 1.8.9.
  *
- * The auto-clicker itself lives in the standalone Abaser Clicker executable
- * (see exe/ in this repository): a normal Windows program that finds the
- * game window and posts synthetic clicks to it, exactly like the classic
- * external clickers. This mod carries no clicking logic of its own -- it
- * starts the exe (in the system tray) when a server loads, feeds it live
- * game state over stdin (is a GUI open? is a bow held?) so the exe can hold
- * its clicks in menus and while a bow is drawn, gives you the in-game
- * panel (Right Shift / /abaser panel) that edits the exe's settings
- * through the same link, and stops it when the game closes.
+ * The auto-clicking itself still lives in the standalone Abaser Clicker
+ * executable (see exe/ in this repository): the mod starts it when a server
+ * loads, feeds it live game state over stdin, lets the configuration screen
+ * edit its settings through the same link and stops it when the game closes.
+ *
+ * Everything else is the mod's own client-side feature set: the aim assist
+ * (melee + bow), player ESP, projectile trajectory prediction, the combat
+ * estimate, the heal/repair helpers, macros and automations, the event
+ * guider, regions and waypoints, targets and bounties, mogger announcements
+ * and the unified MoulConfig configuration screen. The formerly separate
+ * ASPA addon is integrated here as the core/features packages — one mod id,
+ * one entry point, one command tree, one configuration system.
  */
-@Mod(modid = Abaser.MODID, name = Abaser.NAME,
-     version = Abaser.VERSION, acceptedMinecraftVersions = "[1.8.8]")
+@Mod(modid = AbaserInfo.MOD_ID, name = AbaserInfo.NAME,
+     version = AbaserInfo.VERSION, acceptedMinecraftVersions = "[1.8.9]",
+     clientSideOnly = true)
 public class Abaser {
 
-    public static final String MODID   = "abaser";
-    public static final String NAME    = "Abaser";
-    public static final String VERSION = "2.1-dev.17";
+    public static final String MODID   = AbaserInfo.MOD_ID;
+    public static final String NAME    = AbaserInfo.NAME;
+    public static final String VERSION = AbaserInfo.VERSION;
 
     public static Logger logger;
+
+    /** FML-provided mod config directory (captured in preInit; used by commands). */
+    public static File configDir;
 
     @SidedProxy(clientSide = "net.zaminmc.abaser.ClientProxy",
                 serverSide = "net.zaminmc.abaser.CommonProxy")
@@ -37,6 +46,7 @@ public class Abaser {
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         logger = event.getModLog();
+        configDir = event.getModConfigurationDirectory();
     }
 
     @Mod.EventHandler
