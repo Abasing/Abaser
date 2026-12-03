@@ -16,7 +16,7 @@ public final class ConfigCache {
     public static boolean hudActionBarEnabled = true;
 
     // combat (§4.1)
-    public static int combatDurationTicks = 160;
+    public static int combatDurationTicks = 140;
     public static String combatMode = "balanced";
     public static String[] combatChatStartPatterns = new String[0];
     public static int combatCorrelationTicks = 10;

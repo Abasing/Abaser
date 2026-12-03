@@ -45,8 +45,8 @@ public final class AspaConfig {
                 "ASPA combat/heal action bar. Set false to give the server exclusive ownership of the action bar.");
 
         // -------- combat (§4.1)
-        ConfigCache.combatDurationTicks = config.getInt("durationTicks", "combat", 160, 0, Integer.MAX_VALUE,
-                "Combat timer duration in ticks (20 ticks = 1 s). Twerion Combatlog is believed to be ~8 s = 160.");
+        ConfigCache.combatDurationTicks = config.getInt("durationTicks", "combat", 140, 0, Integer.MAX_VALUE,
+                "Combat timer duration in ticks (20 ticks = 1 s). Twerion Combatlog is 7 s = 140 ticks.");
         ConfigCache.combatMode = config.getString("mode", "combat", "balanced",
                 "Combat estimate sensitivity: strict (only high-confidence evidence enters combat),\n"
                         + "balanced (recommended; medium evidence also enters),\n"

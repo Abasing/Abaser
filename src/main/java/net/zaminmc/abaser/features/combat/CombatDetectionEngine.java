@@ -38,6 +38,10 @@ public final class CombatDetectionEngine {
         void onCombatEstimateAccepted(Confidence confidence, String reason);
 
         void onCombatCleared(String reason);
+
+        /** Player-directed activity is building up but not confirmed yet. */
+        default void onCombatPending(String reason) {
+        }
     }
 
     private static final class Window {
@@ -221,6 +225,7 @@ public final class CombatDetectionEngine {
         } else if (w.accepted) {
             AspDebugger.log("COMBAT SIGNAL: merged into accepted record " + w.key + " (already refreshed)");
         } else {
+            output.onCombatPending(explain(w, best));
             AspDebugger.log("COMBAT SIGNAL: " + w.key + " pending, confidence=" + best);
         }
     }

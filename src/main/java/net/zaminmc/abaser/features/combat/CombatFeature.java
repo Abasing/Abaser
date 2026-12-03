@@ -29,6 +29,16 @@ import java.util.Map;
  */
 public final class CombatFeature implements LifecycleAware {
 
+    /**
+     * Spawn exclusion: inside the configured spawn region (or the legacy
+     * spawn box while no region is defined) no combat evidence is accepted
+     * and none is refreshed — outgoing or incoming.
+     */
+    public interface SpawnGate {
+        boolean isInsideSpawn();
+    }
+
+
     private final Minecraft mc;
     private final CombatTracker tracker;
     private final CombatDetectionEngine engine;
@@ -42,10 +52,17 @@ public final class CombatFeature implements LifecycleAware {
     private float lastHealth = -1.0f;
     private final Map<Integer, Integer> lastHurtTimeByTarget = new HashMap<Integer, Integer>();
     private int lastDamageHandledTick = -1;
+    private final SpawnGate spawnGate;
+    /** Ticks until which unconfirmed-but-recent evidence stays visible (HUD). */
+    private int pendingUntilTick;
+    private int pendingConfidenceRank;
 
-    public CombatFeature(Minecraft mc, CombatTracker tracker, File configDir) {
+    public CombatFeature(Minecraft mc, CombatTracker tracker, File configDir, SpawnGate spawnGate) {
         this.mc = mc;
         this.tracker = tracker;
+        this.spawnGate = spawnGate == null ? new SpawnGate() {
+            @Override public boolean isInsideSpawn() { return false; }
+        } : spawnGate;
         this.targets = new TargetClassifier(mc);
         this.chatParser = new ChatCombatParser();
         this.calibration = new CalibrationObserver(configDir);
@@ -63,6 +80,12 @@ public final class CombatFeature implements LifecycleAware {
                     public void onCombatCleared(String reason) {
                         tracker.clear();
                         AspDebugger.log("COMBAT CLEARED: " + reason);
+                    }
+
+                    @Override
+                    public void onCombatPending(String reason) {
+                        pendingUntilTick = engine.tick() + ConfigCache.combatCorrelationTicks;
+                        AspDebugger.log("COMBAT PENDING: " + reason);
                     }
                 },
                 new java.util.function.BooleanSupplier() {
@@ -90,6 +113,10 @@ public final class CombatFeature implements LifecycleAware {
             AspDebugger.log("COMBAT SIGNAL: melee attempt on non-player (" + kind + ") ignored");
             return;
         }
+        if (spawnGate.isInsideSpawn()) {
+            AspDebugger.log("COMBAT IGNORED: melee attempt inside spawn");
+            return;
+        }
         engine.onSignal(CombatSignal.meleeAttempt(engine.tick(), target.getEntityId(),
                 target.getName() == null ? "?" : target.getName()));
     }
@@ -108,7 +135,7 @@ public final class CombatFeature implements LifecycleAware {
         } else if (entity instanceof EntityPlayer) {
             // outgoing: only counts when the attacker is the local player (HIGH tier, R1)
             Entity attacker = source == null ? null : source.getEntity();
-            if (attacker != null && attacker.getEntityId() == selfId) {
+            if (attacker != null && attacker.getEntityId() == selfId && !spawnGate.isInsideSpawn()) {
                 engine.onSignal(CombatSignal.outgoingDamageConfirmed(engine.tick(), entity.getEntityId(),
                         "LivingHurt attacker=self target=" + entity.getName()));
             }
@@ -120,10 +147,18 @@ public final class CombatFeature implements LifecycleAware {
         DamageClassifier.Verdict verdict = damage.classifySelfSource(source);
         switch (verdict) {
             case PVP_DIRECT:
+                if (spawnGate.isInsideSpawn()) {
+                    AspDebugger.log("COMBAT IGNORED: incoming pvp inside spawn");
+                    return;
+                }
                 engine.onSignal(CombatSignal.incomingPvpDamage(engine.tick(), Confidence.HIGH,
                         "direct player attack (" + (source.getEntity() == null ? "?" : source.getEntity().getName()) + ")"));
                 return;
             case PVP_PROJECTILE:
+                if (spawnGate.isInsideSpawn()) {
+                    AspDebugger.log("COMBAT IGNORED: incoming projectile inside spawn");
+                    return;
+                }
                 engine.onSignal(CombatSignal.incomingPvpDamage(engine.tick(), Confidence.HIGH,
                         "player-owned projectile"));
                 return;
@@ -186,7 +221,9 @@ public final class CombatFeature implements LifecycleAware {
             return;
         }
 
-        // single shared pass: projectile launches/impacts (§5.4)
+        // single shared pass: projectile launches/impacts (§5.4) — hits inside
+        // spawn are never evidence, and stale observations from before a
+        // spawn entry carry no tick refresh
         List<ProjectileTracker.Observation> observations = projectiles.scan(world, mc, engine.tick());
         for (int i = 0; i < observations.size(); i++) {
             ProjectileTracker.Observation o = observations.get(i);
@@ -196,9 +233,11 @@ public final class CombatFeature implements LifecycleAware {
                             o.track.type + " owned launch"));
                     break;
                 case ENTITY_HIT:
-                    engine.onSignal(CombatSignal.projectileHitPlayerCandidate(engine.tick(),
-                            o.track.impactTargetId, o.track.entityId, o.track.impactConfidence,
-                            o.track.type + " " + o.track.impactNote));
+                    if (!spawnGate.isInsideSpawn()) {
+                        engine.onSignal(CombatSignal.projectileHitPlayerCandidate(engine.tick(),
+                                o.track.impactTargetId, o.track.entityId, o.track.impactConfidence,
+                                o.track.type + " " + o.track.impactNote));
+                    }
                     break;
                 case BLOCK_HIT:
                     engine.onSignal(CombatSignal.projectileImpactCandidate(engine.tick(), o.track.entityId,
@@ -251,6 +290,14 @@ public final class CombatFeature implements LifecycleAware {
         return tracker.isInCombat();
     }
 
+    /**
+     * True while player-directed evidence is recent enough to be plausible
+     * but was not confirmed: the HUD's "evidence uncertain" state.
+     */
+    public boolean isEvidenceUncertain() {
+        return !tracker.isInCombat() && engine.tick() < pendingUntilTick;
+    }
+
     // ------------------------------------------------------------------ lifecycle (§5.1: clear on every row)
 
     private void resetAll() {
@@ -258,6 +305,7 @@ public final class CombatFeature implements LifecycleAware {
         engine.reset();
         lastHurtTimeByTarget.clear();
         lastHealth = -1.0f;
+        pendingUntilTick = 0;
     }
 
     @Override

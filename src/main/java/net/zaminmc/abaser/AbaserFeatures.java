@@ -37,6 +37,9 @@ import net.zaminmc.abaser.features.macros.MacroCommands;
 import net.zaminmc.abaser.features.macros.MacroFeature;
 import net.zaminmc.abaser.features.repair.RepairFeature;
 import net.zaminmc.abaser.util.ChatUtil;
+import net.zaminmc.abaser.regions.ClientContext;
+import net.zaminmc.abaser.regions.Region;
+import net.zaminmc.abaser.regions.RegionManager;
 import net.zaminmc.abaser.util.ItemMatchers;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.MinecraftForge;
@@ -87,15 +90,18 @@ public final class AbaserFeatures {
     private final UpdateChecker updateChecker;
     private final List<HudModule> hudModules;
     private final ActionBarHub actionBar;
+    private final RegionManager regions;
 
     public AbaserFeatures(Minecraft mc) {
         instance = this;
 
-        // --- config: aspa.cfg + aspa_macros.json under the Abaser config dir ---
+        // --- config: aspa.cfg + aspa_macros.json + regions, all under the
+        //     Abaser config dir (existing ASPA file names keep migrating) ---
         AspaConfig.load(Abaser.configDir);
         AspDebugger.setEnabled(ConfigCache.debug);
         macroStore = new MacroStore(Abaser.configDir);
         macroStore.load();
+        regions = new RegionManager(Abaser.configDir);
 
         // --- hubs ---
         lifecycle = new LifecycleManager(mc);
@@ -113,7 +119,10 @@ public final class AbaserFeatures {
         lifecycle.registerLifecycleAware(scheduler);
 
         // --- features ---
-        combatFeature = new CombatFeature(mc, combatTracker, Abaser.configDir);
+        combatFeature = new CombatFeature(mc, combatTracker, Abaser.configDir,
+                new CombatFeature.SpawnGate() {
+                    @Override public boolean isInsideSpawn() { return insideSpawn(mc); }
+                });
         healFeature = new HealFeature(mc, input);
         repairFeature = new RepairFeature(mc, input, combatTracker, scheduler);
         lifecycle.registerLifecycleAware(combatFeature);
@@ -219,6 +228,8 @@ public final class AbaserFeatures {
         AspDebugger.log("INIT wired: participants=" + tickHub.participantCount() + " features=7 (incl. guider) + hud(6 modules) + updater");
     }
 
+    public RegionManager regions() { return regions; }
+
     public InputManager input() { return input; }
     public TickScheduler scheduler() { return scheduler; }
     public LifecycleManager lifecycle() { return lifecycle; }
@@ -229,6 +240,20 @@ public final class AbaserFeatures {
     public MacroFeature macros() { return macroFeature; }
     public EventGuider guider() { return guiderFeature; }
     public List<HudModule> hudModules() { return hudModules; }
+
+    /**
+     * The combat spawn gate: the region manager's "spawn" region when one is
+     * defined for this server + dimension, else the legacy exact 3D box from
+     * config/abaser_aim.json (the migration path and the clicker's box).
+     */
+    private static boolean insideSpawn(Minecraft mc) {
+        if (mc.thePlayer == null) return false;
+        Region spawn = instance.regions.spawnRegion(ClientContext.serverAddress(), ClientContext.dimension());
+        if (spawn != null) {
+            return spawn.contains(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
+        }
+        return AimAssist.cfg.insideSpawn(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
+    }
 
     /** The command tree under /abaser (ASPA-derived groups + Abaser classics). */
     public List<SubCommand> subCommands() {
