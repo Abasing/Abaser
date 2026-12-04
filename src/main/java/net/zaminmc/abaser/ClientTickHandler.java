@@ -82,6 +82,9 @@ public class ClientTickHandler {
      */
     public static volatile boolean panelOpenRequested;
 
+    /** Logs only the first failed config-UI open per session. */
+    private static boolean configFailureLogged;
+
     /** The clicker exe shipped INSIDE this jar (release builds; dev jars omit it). */
     private static final String BUNDLED_EXE_RESOURCE = "/abaser/AbaserClicker.exe";
     /** Set when this launch actually installed or updated the managed copy. */
@@ -124,7 +127,16 @@ public class ClientTickHandler {
         // no longer null the screen underneath it
         if (panelOpenRequested) {
             panelOpenRequested = false;
-            mc.displayGuiScreen(net.zaminmc.abaser.ui.AbaserConfigScreen.create());
+            try {
+                mc.displayGuiScreen(net.zaminmc.abaser.ui.AbaserConfigScreen.create());
+            } catch (Throwable t) {
+                // a broken config UI must never take the client down from a tick
+                chat("\u00a7c[Abaser] The config UI failed to open - check the log.");
+                if (!configFailureLogged && Abaser.logger != null) {
+                    Abaser.logger.error("Abaser config UI failed to open", t);
+                    configFailureLogged = true;
+                }
+            }
         }
 
         // ---- 0b. outdated-exe watchdog ----------------------------------------

@@ -190,19 +190,32 @@ task shadeAndRelocateJar {
             }
         }
 
-        // service loader files: rewrite the implementation names + file names
+        // service loader files: rewrite the implementation names + file names.
+        // META-INF/services entries are DOTTED FQNs — matching them against
+        // the slash-form relocation prefixes never hits, and the originals
+        // pass through unchanged (ServiceLoader then finds no provider and
+        // IMinecraft.<clinit> throws NoSuchElementException at init).
+        def dottedMap = [:]
+        relocatedPackages.each { k, v -> dottedMap.put(k.replace('/', '.'), v.replace('/', '.')) }
         def serviceFiles = []
         work.eachFileRecurse { f -> if (f.isFile() && f.path.startsWith(work.path + '/META-INF/services/')) serviceFiles << f }
         serviceFiles.each { f ->
             try {
                 def rel = work.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/' as char)
-                def svc = f.getText('UTF-8')
-                mapping.each { old, neu -> svc = svc.replace(old, neu) }
+                // rewrite the provider FQNs inside, one per line, prefix-exact
+                def svc = f.getText('UTF-8').split('\n').collect { String ln ->
+                    def t = ln.trim()
+                    def hits = dottedMap.findAll { t.startsWith(it.key) }
+                    if (hits.isEmpty() || t.isEmpty()) return t
+                    def best = hits.keySet().max { it.length() }
+                    return dottedMap.get(best) + t.substring(best.length())
+                }.join('\n')
+                // rename the entry itself when it names a relocated interface
                 def newName = rel
-                mapping.each { old, neu ->
-                    if (rel.startsWith('META-INF/services/' + old)) {
-                        newName = 'META-INF/services/' + neu + rel.substring(('META-INF/services/' + old).length())
-                    }
+                def nameHits = dottedMap.findAll { rel.startsWith('META-INF/services/' + it.key) }
+                if (!nameHits.isEmpty()) {
+                    def best = nameHits.keySet().max { it.length() }
+                    newName = 'META-INF/services/' + dottedMap.get(best) + rel.substring(('META-INF/services/' + best).length())
                 }
                 if (newName != rel) f.delete()
                 def outFile = new File(work, newName)
