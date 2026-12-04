@@ -13,7 +13,7 @@ public final class AbaserInfo {
 
     public static final String MOD_ID = "abaser";
     public static final String NAME = "Abaser";
-    public static final String VERSION = "2.1-dev.3";
+    public static final String VERSION = "2.1-dev.4";
     public static final String MCVERSIONS = "1.8.9";
     public static final String AUTHORS = "Abasing, Zamin";
     public static final String CREDITS = "Abasing and Zamin";
