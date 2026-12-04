@@ -116,7 +116,7 @@ public final class AspaConfig {
                 "Distance (blocks) at or below which the label shows '(arrived)' instead of the arrow.");
 
         // -------- projectile trajectory
-        ConfigCache.projEnabled = config.getBoolean("enabled", "projectile", false,
+        ConfigCache.projEnabled = config.getBoolean("enabled", "projectile", true,
                 "Projectile trajectory prediction: live projectiles in flight and the local bow draw.");
         ConfigCache.projLiveTracking = config.getBoolean("liveTracking", "projectile", true,
                 "Track projectiles that are already flying (yours and other players', while the client sees them).");
@@ -143,7 +143,7 @@ public final class AspaConfig {
                 "Three consecutive deaths by the same killer add them as a target and queue the bounty.");
 
         // -------- player ESP
-        ConfigCache.espEnabled = config.getBoolean("enabled", "esp", false,
+        ConfigCache.espEnabled = config.getBoolean("enabled", "esp", true,
                 "Player ESP: 3D boxes, 2D outline, tracers and screen-space info for tracked players.");
         ConfigCache.espDistance = config.getInt("distance", "esp", 64, 4, 512,
                 "Maximum ESP distance in blocks (the client only tracks players the server sends).");
@@ -167,6 +167,27 @@ public final class AspaConfig {
         ConfigCache.espShowDistance = config.getBoolean("infoDistance", "esp", true, "Include distance.");
         ConfigCache.espShowArmor = config.getBoolean("infoArmor", "esp", true, "Include armor points.");
         ConfigCache.espShowHeld = config.getBoolean("infoHeld", "esp", true, "Include the held item.");
+
+        // -------- one-time feature migration ----------------------------------
+        // Until the 2.1-dev.5 render fix, every world-space renderer (ESP
+        // boxes, tracers, trajectory, region wireframes) drew through a
+        // glBegin/glEnd block that silently dropped the camera translation —
+        // nothing ever rendered, so no user opted out of these deliberately.
+        // Existing installs carry esp.enabled=false / projectile.enabled=false
+        // purely as the shipped default: enable both once, then mark the file
+        // so a later opt-out is respected.
+        if (!config.getBoolean("featuresV2", "abaser.migration", false,
+                "Internal marker — one-time feature defaults migration applied.")) {
+            config.get("esp", "enabled", true,
+                    "Player ESP: 3D boxes, 2D outline, tracers and screen-space info for tracked players.").set(true);
+            ConfigCache.espEnabled = true;
+            config.get("projectile", "enabled", true,
+                    "Projectile trajectory prediction: live projectiles in flight and the local bow draw.").set(true);
+            ConfigCache.projEnabled = true;
+            config.get("abaser.migration", "featuresV2", false,
+                    "Internal marker — one-time feature defaults migration applied.").set(true);
+            AspDebugger.log("CONFIG MIGRATION: esp.enabled + projectile.enabled enabled once (world-render fix)");
+        }
 
         // -------- HUD pack (§4.7)
         ConfigCache.hudEnabled = config.getBoolean("enabled", "hud", false,

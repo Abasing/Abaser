@@ -129,7 +129,14 @@ public final class RegionCommands extends SubCommand {
         }
         if ("deathhome".equals(action) && args.length >= 2) {
             DeathLocation death = regions.death();
-            death.homeCommand = args[1];
+            if (death == null) {
+                send(sender, "No death recorded on this server yet — die once and the"
+                        + " Last Death marker appears.");
+                return;
+            }
+            // stored in the same "/home <name>" form the region home command
+            // uses; navigate() only ever sends /home commands
+            death.homeCommand = "/home " + args[1];
             regions.setDeath(death);
             send(sender, "Shift + right-click on the Last Death marker now sends /home " + args[1]);
             return;

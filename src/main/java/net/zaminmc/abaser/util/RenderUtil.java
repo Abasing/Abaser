@@ -20,7 +20,7 @@ public final class RenderUtil {
         beginLines(throughWalls, 1.5F);
     }
 
-    /** Same, with an explicit line width (0.5..8). */
+    /** Same, with an explicit line width (0.5..8). Callers pass world coordinates. */
     public static void beginLines(boolean throughWalls, float lineWidth) {
         GlStateManager.pushMatrix();
         GlStateManager.disableTexture2D();
@@ -32,6 +32,11 @@ public final class RenderUtil {
         } else {
             GlStateManager.enableDepth();
         }
+        // the camera translation MUST happen before glBegin: matrix ops
+        // between glBegin/glEnd are invalid (GL_INVALID_OPERATION — drivers
+        // silently drop them), which left every world-space line at raw world
+        // coordinates and made ESP/trajectory/regions invisible
+        cameraOffset();
         GL11.glLineWidth(Math.max(0.5F, Math.min(8.0F, lineWidth)));
         GL11.glBegin(GL11.GL_LINES);
     }

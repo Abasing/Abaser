@@ -102,7 +102,6 @@ public final class EspRenderer {
             return;
         }
         RenderUtil.beginLines(throughWalls, ConfigCache.espLineWidth);
-        RenderUtil.cameraOffset();
         for (int i = 0; i < frame.size(); i++) {
             PlayerInfo info = frame.get(i);
             int color = colorFor(info);

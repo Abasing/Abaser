@@ -32,7 +32,6 @@ public final class TrajectoryRenderer {
             return;
         }
         RenderUtil.beginLines(false);
-        RenderUtil.cameraOffset();
         for (int i = 0; i < predictions.size(); i++) {
             ProjectilePredictor.Prediction p = predictions.get(i);
             int color = colorFor(p.kind);

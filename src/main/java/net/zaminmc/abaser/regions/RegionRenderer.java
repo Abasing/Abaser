@@ -40,7 +40,6 @@ public final class RegionRenderer {
         }
 
         RenderUtil.beginLines(false);
-        RenderUtil.cameraOffset();
         Entity viewer = mc.getRenderViewEntity() == null ? mc.thePlayer : mc.getRenderViewEntity();
         double vx = viewer.lastTickPosX + (viewer.posX - viewer.lastTickPosX) * partialTicks;
         double vy = viewer.lastTickPosY + (viewer.posY - viewer.lastTickPosY) * partialTicks;

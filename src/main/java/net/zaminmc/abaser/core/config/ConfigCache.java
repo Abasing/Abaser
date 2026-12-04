@@ -57,8 +57,9 @@ public final class ConfigCache {
     // HUD pack (§4.7)
     public static boolean hudEnabled = false;
 
-    // projectile trajectory
-    public static boolean projEnabled = false;
+    // projectile trajectory (on by default — it shipped invisible until the
+    // 2.1-dev.5 world-render fix, so no user ever opted out deliberately)
+    public static boolean projEnabled = true;
 
     // regions
     public static boolean regionRender = true;
@@ -72,8 +73,8 @@ public final class ConfigCache {
     public static boolean projPrefire = true;
     public static boolean projShowInfo = true;
 
-    // player ESP
-    public static boolean espEnabled = false;
+    // player ESP (on by default — see the projectile note)
+    public static boolean espEnabled = true;
     public static int espDistance = 64;
     public static boolean espBox3d = true;
     public static boolean espBox2d = false;
